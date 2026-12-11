@@ -17,7 +17,7 @@ use url::{Host, Url};
 
 use crate::api::retry::parse_retry_after;
 
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
+const REQUEST_TIMEOUT: Duration = Duration::from_mins(1);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_ERROR_MESSAGE_CHARS: usize = 300;
 const MAX_MODEL_CHARS: usize = 200;
