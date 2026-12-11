@@ -100,7 +100,7 @@ mod tests {
     fn retry_after_overrides_backoff_but_is_bounded() {
         let p = policy();
         assert_eq!(p.delay(0, Some(Duration::from_secs(3)), 0.1), Duration::from_secs(3));
-        assert_eq!(p.delay(0, Some(Duration::from_secs(600)), 0.1), Duration::from_secs(8));
+        assert_eq!(p.delay(0, Some(Duration::from_mins(10)), 0.1), Duration::from_secs(8));
     }
 
     #[test]

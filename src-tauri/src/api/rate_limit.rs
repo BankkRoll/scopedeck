@@ -53,9 +53,9 @@ pub(crate) struct RateLimits {
 impl Default for RateLimits {
     fn default() -> Self {
         Self {
-            read: SlidingWindow::new(600, Duration::from_secs(60)),
+            read: SlidingWindow::new(600, Duration::from_mins(1)),
             write: SlidingWindow::new(25, Duration::from_secs(20)),
-            structured_scopes: SlidingWindow::new(50, Duration::from_secs(60)),
+            structured_scopes: SlidingWindow::new(50, Duration::from_mins(1)),
         }
     }
 }

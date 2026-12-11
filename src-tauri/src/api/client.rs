@@ -199,7 +199,7 @@ impl ApiClient {
         Ok(match body {
             Body::Empty => request,
             Body::Json(value) => request.json(value),
-            Body::Files(files) => request.timeout(Duration::from_secs(300)).multipart(multipart_form(files)?),
+            Body::Files(files) => request.timeout(Duration::from_mins(5)).multipart(multipart_form(files)?),
         })
     }
 }
