@@ -1,6 +1,7 @@
 /*
  * Scopedeck site. One type system (Instrument Serif for display, Familjen Grotesk for text) and
- * flat colour fields taken from the Wrapped film's scene palettes.
+ * flat colour fields taken from the Wrapped film's scene palettes. Hover feedback is colour and
+ * opacity only; nothing scales or lifts.
  */
 
 :root {
@@ -59,7 +60,7 @@ body {
 }
 
 body.menu-open,
-body.film-open {
+body.dialog-open {
   overflow: hidden;
 }
 
@@ -180,18 +181,10 @@ h3 {
   line-height: 1;
   text-decoration: none;
   white-space: nowrap;
-  transition:
-    transform 0.18s var(--ease-out),
-    background-color 0.2s,
-    color 0.6s,
-    border-color 0.6s;
+  transition: background-color 0.2s;
 }
 .btn:hover {
-  transform: translateY(-1px);
   background-color: color-mix(in srgb, currentColor 12%, transparent);
-}
-.btn:active {
-  transform: translateY(0) scale(0.98);
 }
 .btn--solid,
 .btn--solid:hover {
@@ -219,13 +212,12 @@ h3 {
  * -------------------------------------------------------------------------- */
 
 .nav {
-  position: absolute;
-  inset: 0 0 auto;
+  --section-ink: var(--ink-light);
+  --section-bg: var(--blue);
+  position: relative;
   z-index: 20;
-  color: var(--hero-ink, var(--ink-light));
-  --section-ink: var(--hero-ink, var(--ink-light));
-  --section-bg: var(--hero-bg, var(--blue));
-  transition: color 0.6s;
+  background: var(--section-bg);
+  color: var(--section-ink);
 }
 
 .nav-inner {
@@ -343,46 +335,133 @@ h3 {
 }
 
 /* -----------------------------------------------------------------------------
- * Hero and film
+ * Wrapped banner
+ * -------------------------------------------------------------------------- */
+
+.banner {
+  background: var(--ink-dark);
+  color: var(--ink-light);
+  border-bottom: 1px solid color-mix(in srgb, var(--ink-light) 14%, transparent);
+}
+
+.banner-inner {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: min(100% - 2 * var(--pad), var(--wrap));
+  min-height: 3rem;
+  margin-inline: auto;
+  padding-block: 0.375rem;
+}
+
+.banner-chip {
+  flex: none;
+  padding: 0.3rem 0.625rem 0.25rem;
+  border-radius: 0.375rem;
+  background: var(--blue);
+  color: var(--ink-light);
+  font: italic 400 1.125rem/1 var(--serif);
+}
+
+.banner-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  color: color-mix(in srgb, var(--ink-light) 78%, var(--ink-dark));
+}
+.banner-text strong {
+  font-weight: 500;
+  color: var(--ink-light);
+}
+
+.banner-watch,
+.banner-dismiss {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  height: 2.25rem;
+  border: 0;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.banner-watch {
+  padding: 0 1rem;
+  background: var(--ink-light);
+  color: var(--ink-dark);
+}
+.banner-watch:hover {
+  background: color-mix(in srgb, var(--ink-light) 84%, var(--ink-dark));
+}
+.banner-dismiss {
+  width: 2.25rem;
+  margin-right: -0.5rem;
+  background: transparent;
+  color: color-mix(in srgb, var(--ink-light) 70%, var(--ink-dark));
+}
+.banner-dismiss:hover {
+  background: color-mix(in srgb, var(--ink-light) 10%, transparent);
+  color: var(--ink-light);
+}
+
+@media (max-width: 560px) {
+  .banner-inner {
+    gap: 0.5rem;
+  }
+  .banner-chip {
+    display: none;
+  }
+  .banner-text {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    font-size: 0.8125rem;
+  }
+}
+
+/* -----------------------------------------------------------------------------
+ * Hero
  * -------------------------------------------------------------------------- */
 
 .hero {
-  --section-ink: var(--hero-ink, var(--ink-light));
-  --section-bg: var(--hero-bg, var(--blue));
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  background: var(--hero-bg, var(--blue));
+  --section-bg: var(--blue);
+  --section-ink: var(--ink-light);
+  background: var(--section-bg);
   color: var(--section-ink);
-  transition: color 0.6s;
+  padding-block: clamp(2rem, 7vh, 5rem) clamp(4rem, 10vh, 7rem);
 }
 
-.hero-inner {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 2rem 3rem;
-  min-height: 100svh;
-  padding-block: calc(var(--nav-h) + 2rem) clamp(1.5rem, 6vh, 4rem);
-  pointer-events: none;
-}
-.hero-inner a,
-.hero-inner button,
-.hero-inner p {
-  pointer-events: auto;
+.hero h1 {
+  font-size: clamp(2.75rem, 1rem + 4.8vw, 7rem);
 }
 
-.hero-text {
+.hero-head {
   display: grid;
-  gap: clamp(1.25rem, 2.4vh, 1.75rem);
-  max-width: 54rem;
+  gap: 1.75rem 4rem;
+  margin-bottom: clamp(2.5rem, 7vh, 4.5rem);
+}
+@media (min-width: 1024px) {
+  .hero-head {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    align-items: end;
+  }
+}
+
+.hero-side {
+  display: grid;
+  justify-items: start;
+  gap: 1.25rem;
 }
 
 .hero-lead {
   max-width: 40ch;
-  font-size: clamp(1.0625rem, 0.95rem + 0.4vw, 1.375rem);
+  font-size: clamp(1.0625rem, 0.95rem + 0.3vw, 1.25rem);
   line-height: 1.5;
 }
 
@@ -390,23 +469,11 @@ h3 {
   font-size: 0.9375rem;
 }
 
-.hero-film-meta {
-  display: grid;
-  justify-items: end;
-  gap: 0.75rem;
-  max-width: 19rem;
-  font-size: 0.875rem;
-  text-align: right;
-}
-.hero-film-meta strong {
-  font-weight: 500;
-}
-
 [data-enter] {
   animation: enter 0.9s var(--ease-out) both;
 }
-.hero-film-meta[data-enter] {
-  animation-delay: 0.25s;
+.shot[data-enter] {
+  animation-delay: 0.15s;
 }
 @keyframes enter {
   from {
@@ -415,67 +482,95 @@ h3 {
   }
 }
 
-@media (max-width: 1023px) {
-  .hero-inner {
-    grid-template-columns: minmax(0, 1fr);
-    align-content: end;
-  }
-  .hero-film-meta {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    justify-items: start;
-    max-width: none;
-    text-align: left;
-  }
-}
-
 @media (max-width: 560px) {
-  .hero-text .actions {
+  .hero-side .actions {
     gap: 0.5rem;
+    width: 100%;
   }
-  .hero-text .actions .btn {
+  .hero-side .actions .btn {
     flex: 1 1 100%;
     min-height: 2.75rem;
   }
-  .hero-film-meta {
-    gap: 0.75rem 1rem;
-    font-size: 0.8125rem;
+}
+
+/* -----------------------------------------------------------------------------
+ * Dialogs
+ * -------------------------------------------------------------------------- */
+
+.film-dialog,
+.lightbox {
+  --dialog-gap: clamp(0.5rem, 2vw, 1.5rem);
+  width: calc(100vw - 2 * var(--dialog-gap));
+  height: calc(100dvh - 2 * var(--dialog-gap));
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  color: var(--ink-light);
+  opacity: 0;
+  transition:
+    opacity 0.25s,
+    overlay 0.25s allow-discrete,
+    display 0.25s allow-discrete;
+}
+.film-dialog[open],
+.lightbox[open] {
+  opacity: 1;
+}
+.film-dialog::backdrop,
+.lightbox::backdrop {
+  background: rgb(10 9 8 / 0);
+  transition:
+    background-color 0.25s,
+    overlay 0.25s allow-discrete,
+    display 0.25s allow-discrete;
+}
+.film-dialog[open]::backdrop {
+  background: rgb(10 9 8 / 0.8);
+}
+.lightbox[open]::backdrop {
+  background: rgb(10 9 8 / 0.96);
+}
+@starting-style {
+  .film-dialog[open],
+  .lightbox[open] {
+    opacity: 0;
+  }
+  .film-dialog[open]::backdrop,
+  .lightbox[open]::backdrop {
+    background: rgb(10 9 8 / 0);
   }
 }
+
+.film-dialog {
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--ink-dark);
+}
+
+/* -----------------------------------------------------------------------------
+ * Film
+ * -------------------------------------------------------------------------- */
 
 .film {
+  --film-pad: clamp(1rem, 4.2vw, 3.75rem);
   position: absolute;
   inset: 0;
-  z-index: 0;
+  overflow: hidden;
   color: var(--film-ink, var(--ink-light));
-  outline: none;
-}
-.film:fullscreen {
-  background: var(--film-bg, var(--ink-dark));
-}
-.film.is-overlay {
-  position: fixed;
-  inset: 0;
-  height: auto;
-  z-index: 100;
-  background: var(--film-bg, var(--ink-dark));
+  /* Shown only while the engine downloads; the film's own colour field covers it. */
+  background:
+    linear-gradient(rgb(20 17 15 / 0.82), rgb(20 17 15 / 0.82)),
+    url("/screens/wrapped-1360.webp") center / cover,
+    var(--ink-dark);
 }
 
-/*
- * On narrow portrait screens the film keeps to a band above the copy. The engine picks its
- * portrait layout from the canvas's own aspect, so a roughly square band puts the formation in
- * its top half, clear of the headline.
- */
-@media (max-aspect-ratio: 21/20) {
-  .film:not(:fullscreen, .is-overlay) {
-    bottom: auto;
-    height: min(100vw, 46svh);
-  }
-  .hero {
-    transition:
-      color 0.6s,
-      background-color 0.9s;
-  }
+.film-dialog-close {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + clamp(0.5rem, 1.8vw, 1.25rem));
+  right: var(--film-pad);
+  z-index: 4;
 }
 
 .film-ground,
@@ -487,10 +582,6 @@ h3 {
   clip-path: circle(0% at 67% 44%);
 }
 
-.film:not(:fullscreen, .is-overlay) .film-grain {
-  display: none;
-}
-
 .film > canvas {
   position: absolute;
   inset: 0;
@@ -498,10 +589,7 @@ h3 {
   height: 100%;
 }
 
-/* Behind the hero the grain covers the whole hero, not only the film's band; the player has its own. */
-.hero::after,
 .film-grain {
-  content: "";
   position: absolute;
   inset: -50%;
   pointer-events: none;
@@ -523,12 +611,11 @@ h3 {
 }
 
 /* -----------------------------------------------------------------------------
- * Fullscreen player
+ * Film player
  * -------------------------------------------------------------------------- */
 
 .film-ui,
 .film-start {
-  --film-pad: clamp(1rem, 4.2vw, 3.75rem);
   position: absolute;
   inset: 0;
   color: var(--film-ink, var(--ink-light));
@@ -552,7 +639,8 @@ h3 {
 .film-top {
   position: absolute;
   top: calc(env(safe-area-inset-top, 0px) + clamp(0.5rem, 1.8vw, 1.25rem));
-  inset-inline: var(--film-pad);
+  /* Leaves room for the dialog's close button in the top right corner. */
+  inset-inline: var(--film-pad) calc(var(--film-pad) + 3.75rem);
   display: grid;
   gap: 0.625rem;
 }
@@ -681,16 +769,10 @@ h3 {
   font-size: 1rem;
   font-weight: 500;
   white-space: nowrap;
-  transition:
-    transform 0.18s var(--ease-out),
-    background-color 0.2s;
+  transition: background-color 0.2s;
 }
 .film-btn:hover {
-  transform: translateY(-1px);
   background-color: color-mix(in srgb, currentColor 12%, transparent);
-}
-.film-btn:active {
-  transform: scale(0.97);
 }
 .film-btn:disabled {
   opacity: 0.5;
@@ -767,6 +849,93 @@ h3 {
   }
   .film-controls {
     gap: 0.5rem;
+  }
+}
+
+/* -----------------------------------------------------------------------------
+ * Lightbox
+ * -------------------------------------------------------------------------- */
+
+.lightbox {
+  overflow: hidden;
+  background: transparent;
+}
+.lightbox[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.lightbox-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.75rem;
+}
+.lightbox-count {
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--ink-light) 78%, var(--ink-dark));
+}
+
+.lightbox-body {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 1rem;
+  min-height: 0;
+}
+
+.lightbox-stage {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  container-type: size;
+}
+/* Every screenshot is 2720 by 1720, so the largest box that fits is known from the stage alone. */
+.lightbox-stage img {
+  width: min(100cqw, 100cqh * 2720 / 1720);
+  height: auto;
+  aspect-ratio: 2720 / 1720;
+  border-radius: var(--radius);
+  background: #111214;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink-light) 14%, transparent);
+}
+
+.lightbox-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.lightbox-caption {
+  max-width: 72ch;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: pretty;
+}
+
+.lightbox-btn {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1.5px solid color-mix(in srgb, var(--ink-light) 45%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
+}
+.lightbox-btn:hover {
+  border-color: var(--ink-light);
+  background: color-mix(in srgb, var(--ink-light) 12%, transparent);
+}
+
+@media (max-width: 560px) {
+  .lightbox-caption {
+    font-size: 0.8125rem;
   }
 }
 
@@ -871,14 +1040,15 @@ h3 {
   background: #111214;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--section-ink) 16%, transparent);
   aspect-ratio: 1360 / 860;
+  cursor: zoom-in;
+  transition: box-shadow 0.2s;
+}
+.shot:hover {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--section-ink) 55%, transparent);
 }
 .shot img {
   width: 100%;
   height: auto;
-  transition: transform 0.6s var(--ease-out);
-}
-.shot:hover img {
-  transform: scale(1.025);
 }
 .shot:focus-visible {
   outline-offset: 4px;
@@ -1039,7 +1209,8 @@ h3 {
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  ::backdrop {
     animation: none !important;
     transition: none !important;
   }

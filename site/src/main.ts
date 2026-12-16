@@ -3,16 +3,15 @@
  *
  * - Promotes the download button for the visitor's platform.
  * - The phone menu.
- * - Mounts the hero film once the page has loaded and the main thread is idle, so the film never
- *   competes with first paint, and hands the hero's colours to the film's current scene.
- * - "Play fullscreen": the same container goes fullscreen with the interactive player.
+ * - The Wrapped banner: remembers a dismissal, and "Watch" opens the film in a dialog. The film
+ *   engine (and Three.js) is imported only then, never on page load.
+ * - The screenshot lightbox, with arrow-key paging across every screenshot on the page.
  */
 import "@fontsource/instrument-serif/latin-400.css";
 import "@fontsource/instrument-serif/latin-400-italic.css";
 import "@fontsource/familjen-grotesk/latin-400.css";
 import "@fontsource/familjen-grotesk/latin-500.css";
 import "./styles.css";
-import type { HeroFilm, HeroFilmOptions } from "./hero-film";
 
 type Platform = "windows" | "macos" | "linux";
 
@@ -63,87 +62,154 @@ function setupMenu(): void {
   });
 }
 
-function whenIdle(callback: () => void): void {
-  const run = () => {
-    if ("requestIdleCallback" in window) window.requestIdleCallback(callback, { timeout: 2500 });
-    else setTimeout(callback, 200);
+// -----------------------------------------------------------------------------
+// Dialogs
+// -----------------------------------------------------------------------------
+
+/**
+ * Wires the behaviour both dialogs share: a click on the backdrop closes, the page behind stops
+ * scrolling, and focus goes back to the control that opened it.
+ */
+function modal(dialog: HTMLDialogElement, onClose?: () => void): (opener: HTMLElement) => void {
+  let opener: HTMLElement | null = null;
+  dialog.addEventListener("click", (event) => {
+    // A click on ::backdrop is reported with the dialog itself as the target. The lightbox's
+    // empty areas are marked too, since its box covers nearly the whole viewport.
+    const target = event.target;
+    if (target === dialog || (target instanceof Element && target.hasAttribute("data-backdrop"))) {
+      dialog.close();
+    }
+  });
+  dialog.addEventListener("close", () => {
+    document.body.classList.remove("dialog-open");
+    onClose?.();
+    opener?.focus({ preventScroll: true });
+    opener = null;
+  });
+  return (from) => {
+    opener = from;
+    document.body.classList.add("dialog-open");
+    dialog.showModal();
   };
-  if (document.readyState === "complete") run();
-  else window.addEventListener("load", run, { once: true });
 }
 
-function setupFilm(): void {
-  const hero = document.querySelector<HTMLElement>(".hero");
-  const container = document.getElementById("film");
-  const playButton = document.querySelector<HTMLButtonElement>("[data-play-film]");
-  if (!hero || !container) return;
+// NOTE: Bumped with the next announcement so a dismissal only hides the banner it was made on.
+const BANNER_KEY = "scopedeck:banner:wrapped-2026";
 
-  let film: HeroFilm | null = null;
-  let playing = false;
-  const onPalette: HeroFilmOptions["onPalette"] = ({ background, ink }) => {
-    hero.style.setProperty("--hero-bg", background);
-    hero.style.setProperty("--hero-ink", ink);
-  };
+function readDismissed(): boolean {
+  try {
+    return localStorage.getItem(BANNER_KEY) === "dismissed";
+  } catch {
+    return false;
+  }
+}
 
-  const mount = async (interactive: boolean) => {
-    const { mountHeroFilm } = await import("./hero-film");
+function setupBanner(): void {
+  const banner = document.querySelector<HTMLElement>("[data-banner]");
+  if (!banner) return;
+  if (readDismissed()) {
+    banner.remove();
+    return;
+  }
+
+  banner.querySelector("[data-banner-dismiss]")?.addEventListener("click", () => {
+    try {
+      localStorage.setItem(BANNER_KEY, "dismissed");
+    } catch {
+      // Without storage the banner simply shows again on the next visit.
+    }
+    banner.remove();
+    document.querySelector<HTMLElement>(".brand")?.focus({ preventScroll: true });
+  });
+
+  const watch = banner.querySelector<HTMLButtonElement>("[data-watch]");
+  const dialog = document.querySelector<HTMLDialogElement>("[data-film-dialog]");
+  const stage = dialog?.querySelector<HTMLElement>("[data-film-stage]");
+  if (!watch || !dialog || !stage) return;
+
+  let film: { dispose(): void } | null = null;
+  const open = modal(dialog, () => {
     film?.dispose();
-    film = mountHeroFilm(container, {
-      interactive,
-      onPalette: interactive ? undefined : onPalette,
-      onClose: () => void stop(),
+    film = null;
+  });
+  dialog.querySelector("[data-film-close]")?.addEventListener("click", () => {
+    dialog.close();
+  });
+
+  watch.addEventListener("click", () => {
+    open(watch);
+    void import("./wrapped-film").then(({ mountWrappedFilm }) => {
+      // The viewer may have closed the dialog while the engine was still downloading.
+      if (!dialog.open || film) return;
+      film = mountWrappedFilm(stage, {
+        onClose: () => {
+          dialog.close();
+        },
+      });
     });
-  };
-
-  const stop = async () => {
-    if (!playing) return;
-    playing = false;
-    container.classList.remove("is-overlay");
-    document.body.classList.remove("film-open");
-    container.removeAttribute("role");
-    container.removeAttribute("aria-label");
-    container.removeAttribute("tabindex");
-    if (document.fullscreenElement === container) await document.exitFullscreen().catch(() => undefined);
-    await mount(false);
-    playButton?.focus({ preventScroll: true });
-  };
-
-  const start = async () => {
-    if (playing) return;
-    playing = true;
-    container.setAttribute("role", "dialog");
-    container.setAttribute("aria-label", "Scopedeck Wrapped film");
-    container.tabIndex = -1;
-    let fullscreen = false;
-    if (container.requestFullscreen as typeof container.requestFullscreen | undefined) {
-      fullscreen = await container.requestFullscreen({ navigationUI: "hide" }).then(
-        () => true,
-        () => false,
-      );
-    }
-    // COMPAT: iPhone Safari has no element fullscreen, so the player covers the viewport instead.
-    if (!fullscreen) {
-      container.classList.add("is-overlay");
-      document.body.classList.add("film-open");
-    }
-    await mount(true);
-  };
-
-  document.addEventListener("fullscreenchange", () => {
-    if (playing && document.fullscreenElement !== container && !container.classList.contains("is-overlay")) {
-      void stop();
-    }
   });
-  container.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && container.classList.contains("is-overlay")) void stop();
-  });
-  playButton?.addEventListener("click", () => void start());
+}
 
-  whenIdle(() => {
-    if (!playing) void mount(false);
+function setupLightbox(): void {
+  const dialog = document.querySelector<HTMLDialogElement>("[data-lightbox]");
+  const image = dialog?.querySelector<HTMLImageElement>("[data-lightbox-image]");
+  const caption = dialog?.querySelector<HTMLElement>("[data-lightbox-caption]");
+  const count = dialog?.querySelector<HTMLElement>("[data-lightbox-count]");
+  const shots = [...document.querySelectorAll<HTMLAnchorElement>("a.shot")];
+  if (!dialog || !image || !caption || !count || shots.length === 0) return;
+
+  let index = 0;
+  const show = (next: number) => {
+    index = (next + shots.length) % shots.length;
+    const shot = shots[index];
+    const thumb = shot?.querySelector("img");
+    if (!shot || !thumb) return;
+    const full = shot.href;
+    // PERF: The half-size image is already decoded on the page; show it at once and swap in the
+    // full-size one when it has loaded, instead of a blank frame.
+    image.src = thumb.currentSrc || thumb.src;
+    image.alt = thumb.alt;
+    caption.textContent = thumb.alt;
+    count.textContent = `${index + 1} / ${shots.length}`;
+    const loader = new Image();
+    loader.src = full;
+    loader.decode().then(
+      () => {
+        if (shots[index] === shot) image.src = full;
+      },
+      () => undefined,
+    );
+  };
+
+  const open = modal(dialog);
+  dialog.querySelector("[data-lightbox-close]")?.addEventListener("click", () => {
+    dialog.close();
+  });
+  dialog.querySelector("[data-lightbox-prev]")?.addEventListener("click", () => {
+    show(index - 1);
+  });
+  dialog.querySelector("[data-lightbox-next]")?.addEventListener("click", () => {
+    show(index + 1);
+  });
+  dialog.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowLeft") show(index - 1);
+    else if (event.key === "ArrowRight") show(index + 1);
+    else return;
+    event.preventDefault();
+  });
+
+  shots.forEach((shot, i) => {
+    shot.addEventListener("click", (event) => {
+      // Modified clicks keep their usual meaning, such as opening the image in a new tab.
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      show(i);
+      open(shot);
+    });
   });
 }
 
 promoteDownload();
 setupMenu();
-setupFilm();
+setupBanner();
+setupLightbox();

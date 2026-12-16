@@ -1,5 +1,5 @@
 /**
- * Synthetic reports, earnings and a profile for one plausible 2026, used to drive the hero film.
+ * Synthetic reports, earnings and a profile for one plausible 2026, used to drive the Wrapped film.
  *
  * Nothing here comes from a real account: program handles are invented, and the generator is
  * seeded so every visitor and every build sees the same year.

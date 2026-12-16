@@ -11,12 +11,14 @@ import { fileURLToPath } from "node:url";
 
 const SCREENS = [
   "programs",
+  "programs-list",
   "composer",
-  "composer-cvss",
+  "assistant",
   "reports-board",
   "report",
   "hacktivity",
   "earnings",
+  "wrapped",
 ];
 const WIDTHS = [1360, 2720];
 

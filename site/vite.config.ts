@@ -75,7 +75,7 @@ export default defineConfig({
     outDir: "dist",
     emptyOutDir: true,
     assetsInlineLimit: 0,
-    // The renderer chunk is Three.js; it loads only after the page is idle, never on first paint.
+    // The renderer chunk is Three.js; it loads only when the film dialog opens, never on page load.
     chunkSizeWarningLimit: 600,
   },
   plugins: [

@@ -1,16 +1,13 @@
 /**
- * The hero's film: Scopedeck Wrapped played from sample data with the app's own engine.
+ * Scopedeck Wrapped played from sample data with the app's own engine, for the site's film dialog.
  *
- * - Ambient mode: muted, no controls, cycles through the scenes behind the hero and reports each
- *   scene's palette so the header can follow it. It only animates while on screen.
- * - Interactive mode: the fullscreen player, with a start card, the procedural soundtrack,
- *   progress bars, captions, the recap figures and keyboard controls, driven by the engine's
- *   timeline.
+ * - The player: a start card, the procedural soundtrack, progress bars, captions, the recap
+ *   figures and keyboard controls, driven by the engine's timeline.
  * - Rendering: the WebGL renderer (and Three.js) is imported only when motion is allowed and a
  *   context can be created. Under reduced motion, or without WebGL, a Canvas 2D renderer draws
- *   the same formations; in ambient mode it draws one still frame.
+ *   the same formations.
  *
- * The page only talks to {@link mountHeroFilm}, so engine changes stay inside this file.
+ * The page only talks to {@link mountWrappedFilm}, so engine changes stay inside this file.
  */
 import { buildWrapped, type Wrapped, type WrappedScene } from "@/domain/wrapped";
 import { buildFormation, type Formation } from "@/features/wrapped/engine/formations";
@@ -28,37 +25,29 @@ import {
   resume,
   jump,
   sceneElapsed,
-  SCENE_SECONDS,
   segmentProgress,
   tick,
   type TimelineState,
 } from "@/features/wrapped/engine/timeline";
 import type { FilmAudio } from "@/features/wrapped/engine/audio";
-
-type FilmAudioClass = typeof FilmAudio;
 import { CanvasFilm } from "./film/canvas-film";
 import { sampleWrappedInput } from "./sample-data";
 
-/** Options for {@link mountHeroFilm}. */
-export interface HeroFilmOptions {
-  /** Shows the player (start card, sound, captions, controls) instead of the muted background loop. */
-  interactive: boolean;
-  /** Called whenever the visible scene's colours change, so surrounding UI can follow them. */
-  onPalette?: (palette: WrappedScene["palette"]) => void;
-  /** Called when the viewer asks to leave the interactive player. */
-  onClose?: () => void;
+type FilmAudioClass = typeof FilmAudio;
+
+/** Options for {@link mountWrappedFilm}. */
+export interface WrappedFilmOptions {
+  /** Called when the viewer asks to leave the player from one of its Close buttons. */
+  onClose: () => void;
 }
 
 /** A mounted film. */
-export interface HeroFilm {
+export interface WrappedFilm {
+  /** Stops playback, closes the audio context and removes everything the film added. */
   dispose(): void;
 }
 
 const WIPE_MS = 900;
-
-// NOTE: Light ink on the orange "reports" field is under 4.5:1 for the hero's body copy, so the
-// background loop skips that scene; the fullscreen player keeps it, where only display type sits on it.
-const AMBIENT_SKIP = new Set<WrappedScene["kind"]>(["reports"]);
 
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -168,31 +157,26 @@ async function createDriver(container: HTMLElement, reduced: boolean): Promise<F
 // -----------------------------------------------------------------------------
 
 /**
- * Mounts the Wrapped film into `container`, which should be an empty, positioned element.
+ * Mounts the Wrapped player into `container`, which should be an empty, positioned element.
  *
- * @param container Receives the colour field, the canvas and, in interactive mode, the player UI.
- * @param opts See {@link HeroFilmOptions}.
+ * @param container Receives the colour field, the canvas and the player UI.
+ * @param opts See {@link WrappedFilmOptions}.
  * @returns A handle whose `dispose` removes everything the film added.
  * @example
- * const film = mountHeroFilm(document.querySelector("#film")!, { interactive: false });
- * film.dispose();
+ * const film = mountWrappedFilm(stage, { onClose: () => dialog.close() });
+ * dialog.addEventListener("close", () => film.dispose(), { once: true });
  */
-export function mountHeroFilm(container: HTMLElement, opts: HeroFilmOptions): HeroFilm {
+export function mountWrappedFilm(container: HTMLElement, opts: WrappedFilmOptions): WrappedFilm {
   const reduced = prefersReducedMotion();
   const wrapped = buildWrapped(sampleWrappedInput());
-  const scenes = opts.interactive
-    ? wrapped.scenes
-    : wrapped.scenes.filter((scene) => !AMBIENT_SKIP.has(scene.kind));
+  const scenes = wrapped.scenes;
 
   const ground = el("div", "film-ground");
   const wipe = el("div", "film-wipe");
   const grain = el("div", "film-grain");
   for (const node of [ground, wipe, grain]) node.setAttribute("aria-hidden", "true");
   container.append(ground, wipe, grain);
-  container.dataset.film = opts.interactive ? "player" : "ambient";
 
-  const added: Element[] = [ground, wipe, grain];
-  const cleanups: (() => void)[] = [];
   // An object rather than a boolean: TypeScript would narrow a local to `false` across awaits.
   const life = { disposed: false };
   let driver: FilmDriver | null = null;
@@ -202,7 +186,6 @@ export function mountHeroFilm(container: HTMLElement, opts: HeroFilmOptions): He
     const { background, ink } = scene.palette;
     container.style.setProperty("--film-ink", ink);
     container.style.setProperty("--film-bg", background);
-    opts.onPalette?.(scene.palette);
     wipeAnimation?.cancel();
     if (!animate) {
       ground.style.background = background;
@@ -228,26 +211,16 @@ export function mountHeroFilm(container: HTMLElement, opts: HeroFilmOptions): He
     );
   };
   container.addEventListener("pointermove", onPointer);
-  cleanups.push(() => {
-    container.removeEventListener("pointermove", onPointer);
-  });
 
-  const player = opts.interactive ? mountPlayer(container, wrapped, scenes, opts.onClose) : null;
-  if (player) {
-    added.push(...player.nodes);
-    cleanups.push(() => {
-      player.dispose();
-    });
-  }
+  const player = mountPlayer(container, wrapped, scenes, opts.onClose);
+  const added: Element[] = [ground, wipe, grain, ...player.nodes];
 
   void (async () => {
     const [created, , audioModule] = await Promise.all([
-      // PERF: Phones get the 2D renderer behind the hero and skip downloading Three.js; the
-      // fullscreen player still uses WebGL.
-      createDriver(container, reduced || (!player && window.innerWidth < 768)),
+      createDriver(container, reduced),
       loadFilmFonts(),
       // Loaded up front so the Play click can create the AudioContext synchronously, inside the gesture.
-      player ? import("@/features/wrapped/engine/audio") : null,
+      import("@/features/wrapped/engine/audio"),
     ]);
     if (life.disposed) {
       created.dispose();
@@ -265,85 +238,25 @@ export function mountHeroFilm(container: HTMLElement, opts: HeroFilmOptions): He
       paint(scene, animate);
       created.show(scene, formation, animate);
     };
-    if (player) {
-      player.start(created, show, reduced, audioModule?.FilmAudio ?? null);
-    } else {
-      cleanups.push(runAmbient(container, created, show, formations.length, reduced));
-    }
+    player.start(created, show, reduced, audioModule.FilmAudio);
   })();
 
   return {
     dispose() {
       life.disposed = true;
       wipeAnimation?.cancel();
-      for (const cleanup of cleanups) cleanup();
+      container.removeEventListener("pointermove", onPointer);
+      player.dispose();
       driver?.dispose();
       for (const node of added) node.remove();
-      delete container.dataset.film;
       container.style.removeProperty("--film-ink");
       container.style.removeProperty("--film-bg");
     },
   };
 }
 
-/** Cycles the scenes on a wall clock while the hero is visible. Returns a cleanup. */
-function runAmbient(
-  container: HTMLElement,
-  driver: FilmDriver,
-  show: (index: number, animate: boolean) => void,
-  count: number,
-  reduced: boolean,
-): () => void {
-  show(0, false);
-  driver.frame(performance.now() / 1000, 1, 0, true);
-  if (reduced || count === 0) return () => undefined;
-
-  let index = 0;
-  let sceneStart = performance.now() / 1000;
-  let raf = 0;
-  let visible = true;
-  const loop = (ms: number) => {
-    const seconds = ms / 1000;
-    if (seconds - sceneStart > SCENE_SECONDS) {
-      index = (index + 1) % count;
-      sceneStart = seconds;
-      show(index, true);
-    }
-    driver.frame(seconds, Math.min(1, (seconds - sceneStart) / MORPH_SECONDS), 0, false);
-    raf = requestAnimationFrame(loop);
-  };
-  const resumeLoop = () => {
-    if (raf || !visible || document.hidden) return;
-    // Restart the scene's clock so a tab left in the background does not cut straight away.
-    sceneStart = performance.now() / 1000;
-    raf = requestAnimationFrame(loop);
-  };
-  const pauseLoop = () => {
-    cancelAnimationFrame(raf);
-    raf = 0;
-  };
-  // PERF: The loop only runs while the hero is on screen and the tab is visible.
-  const observer = new IntersectionObserver(([entry]) => {
-    visible = entry?.isIntersecting ?? true;
-    if (visible) resumeLoop();
-    else pauseLoop();
-  });
-  observer.observe(container);
-  const onVisibility = () => {
-    if (document.hidden) pauseLoop();
-    else resumeLoop();
-  };
-  document.addEventListener("visibilitychange", onVisibility);
-  resumeLoop();
-  return () => {
-    pauseLoop();
-    observer.disconnect();
-    document.removeEventListener("visibilitychange", onVisibility);
-  };
-}
-
 // -----------------------------------------------------------------------------
-// Interactive player
+// Player
 // -----------------------------------------------------------------------------
 
 interface Player {
@@ -352,7 +265,7 @@ interface Player {
     driver: FilmDriver,
     show: (index: number, animate: boolean) => void,
     reduced: boolean,
-    Audio: FilmAudioClass | null,
+    Audio: FilmAudioClass,
   ): void;
   dispose(): void;
 }
@@ -365,7 +278,6 @@ const ICON_PAUSE = svg(
 );
 const ICON_PLAY = svg('<path d="M7 5v14l12-7z"/>', true);
 const ICON_PREV = svg('<path d="M15 18l-6-6 6-6"/>');
-const ICON_CLOSE = svg('<path d="M6 6l12 12M18 6L6 18"/>');
 const ICON_SOUND = svg(
   '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',
 );
@@ -389,9 +301,8 @@ function mountPlayer(
   container: HTMLElement,
   wrapped: Wrapped,
   scenes: readonly WrappedScene[],
-  onClose: (() => void) | undefined,
+  close: () => void,
 ): Player {
-  const close = () => onClose?.();
   const ui = el("div", "film-ui");
 
   const top = el("div", "film-top");
@@ -436,8 +347,8 @@ function mountPlayer(
   const pauseButton = iconButton("Pause", ICON_PAUSE);
   const prevButton = iconButton("Previous scene", ICON_PREV);
   const nextButton = textButton("Next", true);
-  const closeButton = iconButton("Close the film", ICON_CLOSE);
-  controls.append(soundButton, pauseButton, prevButton, nextButton, closeButton);
+  // The dialog around the film supplies the close button that stays visible while it plays.
+  controls.append(soundButton, pauseButton, prevButton, nextButton);
 
   const startCard = el("section", "film-start");
   startCard.setAttribute("aria-label", "Scopedeck Wrapped");
@@ -460,7 +371,6 @@ function mountPlayer(
   ui.append(top, copy, note, controls);
   container.append(ui, startCard);
   startClose.addEventListener("click", close);
-  closeButton.addEventListener("click", close);
 
   let raf = 0;
   let audio: FilmAudio | null = null;
@@ -527,7 +437,7 @@ function mountPlayer(
       };
 
       const begin = (muted: boolean) => {
-        audio = Audio?.create(muted) ?? null;
+        audio = Audio.create(muted);
         soundButton.hidden = audio === null;
         soundButton.setAttribute("aria-label", muted ? "Turn sound on" : "Mute sound");
         soundButton.innerHTML = muted ? ICON_MUTED : ICON_SOUND;
