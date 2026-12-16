@@ -46,7 +46,10 @@ const film = (page: Page) => page.getByRole("region", { name: "Scopedeck Wrapped
 const scene = (page: Page, name: string) => film(page).getByRole("tab", { name, exact: true });
 
 async function playMuted(page: Page, first = "Intro") {
-  await expect(film(page).getByRole("heading", { name: "Your 2026 on HackerOne." })).toBeVisible();
+  // CI renders WebGL in software, so the first frame can take well over the default 5 s.
+  await expect(film(page).getByRole("heading", { name: "Your 2026 on HackerOne." })).toBeVisible({
+    timeout: 30_000,
+  });
   await film(page).getByRole("button", { name: "Play muted" }).click();
   await expect(scene(page, first)).toHaveAttribute("aria-current", "step");
 }
@@ -58,9 +61,23 @@ async function go(page: Page, hash: string) {
   }, hash);
 }
 
+test.describe.configure({ timeout: 120_000 });
+
 test.beforeEach(async ({ context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
 });
+
+/**
+ * Stops the film's clock so scenes never auto-advance mid-test. Without Web Audio the film keeps
+ * time with `performance.now`, which Playwright's clock controls; the score's own clock it does not.
+ */
+async function freezeFilmClock(page: Page) {
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(window, "AudioContext");
+    Reflect.deleteProperty(window, "webkitAudioContext");
+  });
+  await page.clock.install();
+}
 
 /** A control outside the start card, which stays in the DOM, inert, once playback begins. */
 const control = (page: Page, label: string) =>
@@ -84,9 +101,11 @@ test("fills the app window and only goes native fullscreen on request", async ({
 });
 
 test("plays the film from the sidebar and steps through its scenes", async ({ page }) => {
+  await freezeFilmClock(page);
   await signInWithYear(page);
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Wrapped" }).click();
   await playMuted(page);
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
 
   await film(page).getByRole("button", { name: "Next" }).click();
   await expect(scene(page, "Reports")).toHaveAttribute("aria-current", "step");
@@ -106,6 +125,7 @@ test("plays the film from the sidebar and steps through its scenes", async ({ pa
 
   await page.mouse.move(700, 380);
   await page.mouse.down();
+  await page.clock.runFor(400);
   await expect(film(page).getByRole("button", { name: "Play", exact: true })).toBeAttached();
   await page.mouse.up();
   await expect(film(page).getByRole("button", { name: "Pause" })).toBeAttached();
