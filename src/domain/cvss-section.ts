@@ -29,3 +29,17 @@ export function upsertCvssSection(markdown: string, vector: string): string {
   const trimmed = markdown.trimEnd();
   return trimmed ? `${trimmed}\n\n${section}` : section;
 }
+
+/**
+ * Removes the body's `## CVSS` section, leaving the rest of the text untouched. Used when the
+ * hacker switches to a manual rating or submits without severity, so the body never carries a
+ * vector that contradicts the rating.
+ *
+ * @example removeCvssSection("## Summary\n\nText\n\n## CVSS\n\n`CVSS:3.1/...`\n") // "## Summary\n\nText\n"
+ */
+export function removeCvssSection(markdown: string): string {
+  if (!SECTION.test(markdown)) return markdown;
+  const without = markdown.replace(SECTION, "").replace(/\n{3,}/g, "\n\n");
+  const trimmed = without.trimEnd();
+  return trimmed ? `${trimmed}\n` : "";
+}

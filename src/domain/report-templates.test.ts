@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { templateForWeakness, weaknessFamily, type WeaknessFamily } from "./report-templates";
+import {
+  WEAKNESS_FAMILIES,
+  templateForFamily,
+  templateForWeakness,
+  templateOverwrites,
+  weaknessFamily,
+  type WeaknessFamily,
+} from "./report-templates";
 
 describe("weaknessFamily", () => {
   it.each<[string, string | null, WeaknessFamily]>([
@@ -89,5 +96,39 @@ describe("templateForWeakness", () => {
       families.map((family) => templateForWeakness({ name: samples[family], externalId: null }).impact),
     );
     expect(impacts.size).toBe(families.length);
+  });
+});
+
+describe("templateForFamily", () => {
+  it("renders every family, generic last", () => {
+    expect(WEAKNESS_FAMILIES.at(-1)).toBe("generic");
+    for (const family of WEAKNESS_FAMILIES) {
+      const template = templateForFamily(family);
+      expect(template.family).toBe(family);
+      expect(template.vulnerabilityInformation).toContain("## Steps to reproduce");
+    }
+  });
+});
+
+describe("templateOverwrites", () => {
+  const template = { title: "", vulnerabilityInformation: "## Summary\n", impact: "Impact\n" };
+
+  it("needs no confirmation for empty or identical fields", () => {
+    expect(templateOverwrites({ title: "", vulnerabilityInformation: " ", impact: "" }, template)).toEqual(
+      [],
+    );
+    expect(templateOverwrites({ ...template, title: "Mine" }, template)).toEqual([]);
+  });
+
+  it("names every field with content that would be replaced", () => {
+    expect(
+      templateOverwrites(
+        { title: "Mine", vulnerabilityInformation: "Notes", impact: "Bad" },
+        {
+          ...template,
+          title: "Template title",
+        },
+      ),
+    ).toEqual(["title", "description", "impact"]);
   });
 });

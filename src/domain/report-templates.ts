@@ -294,3 +294,45 @@ export function templateForWeakness(weakness: WeaknessLike | null): ReportTempla
   const family = weaknessFamily(weakness);
   return { family, ...render(FAMILIES[family]) };
 }
+
+/** Every family with a built-in skeleton, specific families first and the generic one last. */
+export const WEAKNESS_FAMILIES: readonly WeaknessFamily[] = [...MATCH_ORDER, "generic"];
+
+/**
+ * Returns the built-in skeleton for a family.
+ *
+ * @example templateForFamily("ssrf").label; // "Server-side request forgery"
+ */
+export function templateForFamily(family: WeaknessFamily): ReportTemplate {
+  return { family, ...render(FAMILIES[family]) };
+}
+
+/** The parts of a report a template can fill. */
+export interface TemplateFields {
+  title: string;
+  vulnerabilityInformation: string;
+  impact: string;
+}
+
+/** A report field named the way hackerone.com's template warning names it. */
+export type TemplateField = "title" | "description" | "impact";
+
+/**
+ * Lists the fields that applying `next` would overwrite: fields with content that differs from
+ * what the template sets. Empty fields, and fields the template leaves blank, are never lost,
+ * so applying needs no confirmation when this returns an empty list.
+ *
+ * @example
+ * templateOverwrites({ title: "", vulnerabilityInformation: "My notes", impact: "" }, template);
+ * // ["description"]
+ */
+export function templateOverwrites(current: TemplateFields, next: TemplateFields): TemplateField[] {
+  const fields: [TemplateField, keyof TemplateFields][] = [
+    ["title", "title"],
+    ["description", "vulnerabilityInformation"],
+    ["impact", "impact"],
+  ];
+  return fields
+    .filter(([, key]) => next[key].trim() !== "" && current[key].trim() !== "" && current[key] !== next[key])
+    .map(([field]) => field);
+}

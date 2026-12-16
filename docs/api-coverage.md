@@ -11,7 +11,7 @@ endpoint for it.
 | `GET /programs`                                           | Program list; a one-item page also verifies credentials at sign-in                                                      | read              |
 | `GET /programs/{handle}`                                  | Program detail and policy                                                                                               | read              |
 | `GET /programs/{handle}/structured_scopes`                | Scope. Incremental syncs use `filter[updated_at__gt]`; large scopes page past the 10,000-item cap with `filter[id__gt]` | structured scopes |
-| `GET /programs/{handle}/scope_exclusions`                 | Exclusions checklist in the composer                                                                                    | read              |
+| `GET /programs/{handle}/scope_exclusions`                 | Exclusions checklist in the composer's review step                                                                      | read              |
 | `GET /programs/{handle}/weaknesses`                       | Weakness picker and finding import                                                                                      | read              |
 | `GET /me/reports`                                         | Reports inbox and change notifications                                                                                  | read              |
 | `GET /reports/{id}`                                       | Report detail and activity timeline                                                                                     | read              |

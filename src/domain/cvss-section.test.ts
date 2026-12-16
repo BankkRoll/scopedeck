@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractCvssVector, upsertCvssSection } from "./cvss-section";
+import { extractCvssVector, removeCvssSection, upsertCvssSection } from "./cvss-section";
 
 const VECTOR = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H";
 const OTHER = "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N";
@@ -27,5 +27,13 @@ describe("cvss section", () => {
 
   it("starts an empty body with the section", () => {
     expect(upsertCvssSection("", VECTOR)).toBe(`## CVSS\n\n\`${VECTOR}\`\n`);
+  });
+
+  it("removes the section and nothing else", () => {
+    expect(removeCvssSection(upsertCvssSection("## Summary\n\nText", VECTOR))).toBe("## Summary\n\nText\n");
+    const middle = `## Summary\n\nText\n\n## CVSS\n\n\`${VECTOR}\`\n\n## References\n\n- x\n`;
+    expect(removeCvssSection(middle)).toBe("## Summary\n\nText\n\n## References\n\n- x\n");
+    expect(removeCvssSection(`## CVSS\n\n\`${VECTOR}\`\n`)).toBe("");
+    expect(removeCvssSection("No section")).toBe("No section");
   });
 });

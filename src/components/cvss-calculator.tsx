@@ -19,6 +19,8 @@ export interface CvssCalculatorProps {
   value: string | null;
   /** Called with a complete v3.1 vector whenever every base metric has a value. */
   onChange: (vector: string, score: number, severity: SeverityRating) => void;
+  /** `stack` (default) suits a narrow sidebar; `grid` lays the metrics out in two columns. */
+  layout?: "stack" | "grid";
 }
 
 type Selection = Partial<CvssMetrics>;
@@ -49,14 +51,14 @@ function partialVector(selection: Selection): string {
 }
 
 /**
- * A compact CVSS v3.1 base score calculator for a narrow sidebar. Each metric is a radio group
+ * A compact CVSS v3.1 base score calculator. Each metric is a radio group
  * of segmented buttons with arrow-key navigation; the live vector, score and severity update as
  * metrics are chosen. A vector can also be pasted into the input at the bottom.
  *
  * @example
  * <CvssCalculator value={draft.cvss} onChange={(vector, score, severity) => save({ vector, severity })} />
  */
-export function CvssCalculator({ value, onChange }: CvssCalculatorProps) {
+export function CvssCalculator({ value, onChange, layout = "stack" }: CvssCalculatorProps) {
   const [selection, setSelection] = useState<Selection>(() => parseVector(value ?? "") ?? {});
   const [syncedValue, setSyncedValue] = useState(value);
   const [pasted, setPasted] = useState("");
@@ -127,16 +129,18 @@ export function CvssCalculator({ value, onChange }: CvssCalculatorProps) {
         </output>
       </div>
 
-      {CVSS_METRIC_ORDER.map((key) => (
-        <MetricGroup
-          key={key}
-          metric={key}
-          selected={selection[key]}
-          onSelect={(next) => {
-            apply({ ...selection, [key]: next });
-          }}
-        />
-      ))}
+      <div className={layout === "grid" ? "grid grid-cols-2 gap-x-4 gap-y-3" : "flex flex-col gap-3"}>
+        {CVSS_METRIC_ORDER.map((key) => (
+          <MetricGroup
+            key={key}
+            metric={key}
+            selected={selection[key]}
+            onSelect={(next) => {
+              apply({ ...selection, [key]: next });
+            }}
+          />
+        ))}
+      </div>
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor={pasteId} className="font-medium text-muted">

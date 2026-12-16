@@ -102,6 +102,15 @@ every six hours to pick up deletions. Assets that changed in the latest sync get
 
 ## Submitting a report
 
+The composer follows the steps of the report form on hackerone.com, in the same order and with
+the same required fields: asset, template, weakness, severity, then title, description and impact.
+Submitting without an asset, without a rating when severity was chosen, or with a rating above the
+asset's maximum raises the same "attention required" prompts as the website, and they need a
+reputation acknowledgement before the review can be confirmed. The Hacker API accepts a severity
+rating but not a CVSS vector, so the vector is written into the description under a CVSS heading.
+Custom fields are not part of the API, so the review step links to the program's form on
+hackerone.com for anything the API cannot carry.
+
 The composer supports two paths. Which one is offered depends on the program, and the app
 remembers when a program rejects intents.
 

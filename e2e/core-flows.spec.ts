@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, signIn, test } from "./fixtures";
 
 async function pick(page: Page, label: string, option: string) {
-  await page.getByLabel(label, { exact: true }).click();
+  await page.getByRole("combobox", { name: label, exact: true }).click();
   await page.getByRole("option", { name: option }).click();
 }
 
@@ -41,35 +41,46 @@ test("browses a program, its scope, exclusions and sanitized policy", async ({ s
 
 test("composes a report, reviews the exact payload and submits it", async ({ signedIn: page }) => {
   await page.getByRole("link", { name: "New report" }).click();
-  await expect(page.getByRole("heading", { name: "New report" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Submit vulnerability report" })).toBeVisible();
   await pick(page, "Program", "Acme Corp");
-  await expect(page.getByLabel("Asset")).toBeEnabled();
-  await page.getByLabel("Asset").click();
+  await expect(page.getByRole("combobox", { name: "Asset", exact: true })).toBeEnabled();
+  await page.getByRole("combobox", { name: "Asset", exact: true }).click();
   await expect(page.getByRole("option", { name: "legacy.acme.com" })).toHaveCount(0);
   await page.getByRole("option", { name: "api.acme.com" }).click();
   await pick(page, "Weakness", "Insecure Direct Object Reference (IDOR)");
-  await page.getByRole("radio", { name: "High" }).click();
-  await page.getByPlaceholder("Report title").fill("IDOR on invoice export");
 
-  await page
-    .getByRole("textbox", { name: "Vulnerability information" })
-    .fill("1. Request /invoices/2 as user 1");
-  await page.getByRole("tab", { name: "Impact" }).click();
-  await page.getByRole("textbox", { name: "Impact" }).fill("Any user can read every invoice.");
+  await expect(page.getByRole("radio", { name: "Submit report with severity" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await page.getByLabel("Calculation method").click();
+  await page.getByRole("option", { name: "Manual" }).click();
+  await page.getByRole("radiogroup", { name: "Rating" }).getByRole("radio", { name: "High" }).click();
 
-  await page.getByRole("button", { name: /Review and submit/ }).click();
+  await page.getByRole("textbox", { name: "Title", exact: true }).fill("IDOR on invoice export");
+  await page.getByRole("textbox", { name: "Description" }).fill("1. Request /invoices/2 as user 1");
+  await page.getByRole("textbox", { name: "Impact" }).fill("Any user can read **every** invoice.");
+  const impactEditor = page.getByRole("tablist", { name: "Impact editor" });
+  await impactEditor.getByRole("tab", { name: "Preview" }).click();
+  await expect(page.getByRole("tabpanel", { name: "Preview" }).locator("strong")).toHaveText("every");
+
+  const review = page.getByRole("region", { name: "Submit your report" });
+  await expect(review.getByText("IDOR on invoice export")).toBeVisible();
+  await review.getByRole("button", { name: "Submit report" }).click();
   await expect(page.getByText("Confirm the finding is not in the excluded category.")).toBeVisible();
   await page.getByRole("checkbox", { name: /Clickjacking/ }).check();
 
-  await page.getByRole("button", { name: /Review and submit/ }).click();
+  await review.getByRole("button", { name: "Submit report" }).click();
   const dialog = page.getByRole("dialog", { name: "Review and submit" });
+  await expect(dialog.getByRole("region", { name: "Attention required" })).toHaveCount(0);
   await expect(dialog.locator("pre")).toContainText('"team_handle": "acme"');
   await expect(dialog.locator("pre")).toContainText('"structured_scope_id": 1');
+  await expect(dialog.locator("pre")).toContainText('"weakness_id": 60');
   await expect(dialog.locator("pre")).toContainText('"severity_rating": "high"');
 
   const submit = dialog.getByRole("button", { name: "Submit report" });
   await expect(submit).toBeDisabled();
-  await dialog.getByRole("checkbox").check();
+  await dialog.getByRole("checkbox", { name: /I reviewed exactly what will be sent/ }).check();
   await submit.click();
 
   await expect(page.getByRole("heading", { name: "IDOR on invoice export" })).toBeVisible();
@@ -77,9 +88,59 @@ test("composes a report, reviews the exact payload and submits it", async ({ sig
   expect(submitted).toBe(1);
 });
 
+test("requires the title, description and impact, and asks for attention without an asset", async ({
+  signedIn: page,
+}) => {
+  await page.goto("/#/compose?program=acme");
+  await expect(page.getByRole("combobox", { name: "Asset", exact: true })).toBeEnabled();
+  const review = page.getByRole("region", { name: "Submit your report" });
+  await review.getByRole("button", { name: "Submit report" }).click();
+  await expect(page.getByText("Title is required.")).toBeVisible();
+  await expect(page.getByText("Description is required.")).toBeVisible();
+  await expect(page.getByText("Impact is required.")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await page.getByRole("radio", { name: "Submit report without severity" }).click();
+  await page.getByRole("textbox", { name: "Title", exact: true }).fill("Open redirect on login");
+  await page.getByRole("textbox", { name: "Description" }).fill("Visit /login?next=//evil.example");
+  await page.getByRole("textbox", { name: "Impact" }).fill("Phishing from a trusted origin.");
+  await page.getByRole("checkbox", { name: /Clickjacking/ }).check();
+  await review.getByRole("button", { name: "Submit report" }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Review and submit" });
+  await expect(dialog.getByRole("region", { name: "Attention required" })).toContainText(
+    "You have not selected the asset for this report.",
+  );
+  await expect(dialog.locator("pre")).not.toContainText("severity_rating");
+  const submit = dialog.getByRole("button", { name: "Submit report" });
+  await dialog.getByRole("checkbox", { name: /I reviewed exactly what will be sent/ }).check();
+  await expect(submit).toBeDisabled();
+  await dialog.getByRole("checkbox", { name: /could impact my reputation points/ }).check();
+  await expect(submit).toBeEnabled();
+});
+
+test("applies a report template only after confirming it replaces written content", async ({
+  signedIn: page,
+}) => {
+  await page.goto("/#/compose?program=acme");
+  await pick(page, "Weakness", "Cross-site Scripting (XSS) - Stored");
+  await page.getByRole("textbox", { name: "Impact" }).fill("My own impact statement");
+
+  await page.getByRole("combobox", { name: "Report template" }).click();
+  await expect(page.getByRole("group", { name: "Suggested for this weakness" })).toContainText(
+    "Cross-site scripting",
+  );
+  await page.getByRole("option", { name: "Cross-site scripting" }).click();
+  await expect(page.getByText("Applying this template will replace the report's impact.")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Impact" })).toHaveText("My own impact statement");
+  await page.getByRole("button", { name: "Apply template" }).click();
+  await expect(page.getByRole("textbox", { name: "Description" })).toContainText("## Steps to reproduce");
+  await expect(page.getByText("Please replace all the [square] sections")).toBeVisible();
+});
+
 test("imports a finding from JSON and flags fields it cannot match", async ({ signedIn: page }) => {
   await page.goto("/#/compose?program=acme");
-  await expect(page.getByLabel("Asset")).toBeEnabled();
+  await expect(page.getByRole("combobox", { name: "Asset", exact: true })).toBeEnabled();
   await page.getByRole("button", { name: "Import JSON" }).click();
   await page.getByLabel(/Drop a .json file/).fill(
     JSON.stringify({
@@ -96,7 +157,7 @@ test("imports a finding from JSON and flags fields it cannot match", async ({ si
   await expect(fields).toContainText("not in this program's scope");
   await expect(fields).toContainText("not one of this program's weaknesses");
   await page.getByRole("button", { name: "Import with flagged fields" }).click();
-  await expect(page.getByPlaceholder("Report title")).toHaveValue("SSRF via webhook URL");
+  await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("SSRF via webhook URL");
 });
 
 test("scores CVSS into the report and drafts with the assistant after consent", async ({
@@ -109,8 +170,7 @@ test("scores CVSS into the report and drafts with the assistant after consent", 
   await page.getByRole("link", { name: "New report" }).click();
   await pick(page, "Program", "Acme Corp");
 
-  await page.getByRole("button", { name: "CVSS calculator" }).click();
-  const cvss = page.getByRole("dialog", { name: "CVSS 3.1 calculator" });
+  const severity = page.getByRole("region", { name: "Severity (optional)" });
   const metrics = [
     ["Attack vector", "Network"],
     ["Attack complexity", "Low"],
@@ -122,17 +182,18 @@ test("scores CVSS into the report and drafts with the assistant after consent", 
     ["Availability", "High"],
   ] as const;
   for (const [metric, choice] of metrics) {
-    await cvss
+    await severity
       .getByRole("radiogroup", { name: metric })
       .getByRole("radio", { name: choice, exact: true })
       .click();
   }
-  await expect(cvss.getByText("9.8")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("radio", { name: "Critical" })).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByRole("textbox", { name: "Vulnerability information" })).toContainText(
-    "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
-  );
+  await expect(severity.getByText("9.8")).toBeVisible();
+  const vector = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H";
+  await expect(page.getByRole("textbox", { name: "Description" })).toContainText(vector);
+  await expect(page.getByRole("region", { name: "Submit your report" })).toContainText("Critical");
+
+  await severity.getByRole("radio", { name: "Submit report without severity" }).click();
+  await expect(page.getByRole("textbox", { name: "Description" })).not.toContainText(vector);
 
   await page.getByRole("button", { name: "Assistant" }).click();
   const assistant = page.getByRole("dialog", { name: "Assistant" });
@@ -142,7 +203,7 @@ test("scores CVSS into the report and drafts with the assistant after consent", 
   await assistant.getByRole("button", { name: "Write draft" }).click();
   await assistant.getByRole("button", { name: "Apply" }).click();
   await page.keyboard.press("Escape");
-  await expect(page.getByPlaceholder("Report title")).toHaveValue(
+  await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(
     "Stored XSS in profile bio runs script in the admin user list",
   );
 });

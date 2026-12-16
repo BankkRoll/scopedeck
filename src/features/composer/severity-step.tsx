@@ -1,0 +1,184 @@
+import type { SeverityRating } from "@/ipc/common";
+import type { StructuredScope } from "@/ipc/programs";
+import { CvssCalculator } from "@/components/cvss-calculator";
+import { Select } from "@/components/ui/select";
+import { SEVERITY_ORDER, exceedsMaxSeverity, type SeverityChoice } from "@/domain/composer-validation";
+import { humanize } from "@/domain/format";
+import { cn } from "@/lib/cn";
+import { Callout } from "./form-step";
+
+/** How the hacker rates severity. hackerone.com also offers CVSS 4.0, which the app cannot score. */
+export type SeverityMethod = "cvss_3_1" | "manual";
+
+const METHOD_OPTIONS = [
+  { value: "cvss_3_1", label: "CVSS 3.1" },
+  { value: "manual", label: "Manual" },
+] as const;
+
+const SEVERITY_DOT: Record<SeverityRating, string> = {
+  none: "bg-sev-none",
+  low: "bg-sev-low",
+  medium: "bg-sev-medium",
+  high: "bg-sev-high",
+  critical: "bg-sev-critical",
+};
+
+/** Props for {@link SeverityFields}. */
+export interface SeverityFieldsProps {
+  choice: SeverityChoice;
+  method: SeverityMethod;
+  rating: SeverityRating | null;
+  /** The vector recorded in the report body, when the CVSS method is used. */
+  cvssVector: string | null;
+  /** The selected asset, whose maximum severity is surfaced. */
+  scope: StructuredScope | undefined;
+  /** `id` given to the first radio, so the step list can focus the section. */
+  focusId: string;
+  onChoiceChange: (choice: SeverityChoice) => void;
+  onMethodChange: (method: SeverityMethod) => void;
+  onRatingChange: (rating: SeverityRating) => void;
+  onCvssChange: (vector: string, rating: SeverityRating) => void;
+}
+
+function ChoiceCard({
+  id,
+  checked,
+  label,
+  onSelect,
+}: {
+  id?: string;
+  checked: boolean;
+  label: string;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      id={id}
+      type="button"
+      role="radio"
+      aria-checked={checked}
+      onClick={onSelect}
+      className={cn(
+        "flex w-full cursor-default items-center gap-2.5 rounded-md border bg-surface px-3 py-2.5 text-left text-[13px] text-ink transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
+        checked ? "border-line-strong" : "border-line hover:border-line-strong",
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "grid size-3.5 shrink-0 place-items-center rounded-full border",
+          checked ? "border-accent" : "border-line-strong",
+        )}
+      >
+        {checked ? <span className="size-1.5 rounded-full bg-accent" /> : null}
+      </span>
+      {label}
+    </button>
+  );
+}
+
+/**
+ * The severity step's fields, as on hackerone.com: an explicit "without severity" or "with
+ * severity" choice, then a calculation method. Manual ratings map straight to `severity_rating`;
+ * a CVSS score sets the rating and records the vector in the report body, because the Hacker API
+ * takes no vector.
+ */
+export function SeverityFields({
+  choice,
+  method,
+  rating,
+  cvssVector,
+  scope,
+  focusId,
+  onChoiceChange,
+  onMethodChange,
+  onRatingChange,
+  onCvssChange,
+}: SeverityFieldsProps) {
+  const max = scope?.maxSeverity?.toLowerCase() ?? null;
+  const capped = max !== null && max !== "critical";
+  const exceeded = exceedsMaxSeverity(rating, max);
+
+  return (
+    <div className="flex flex-col gap-3">
+      {scope && capped && !exceeded ? (
+        <Callout tone="info" title="Maximum severity rating">
+          {scope.assetIdentifier} has a maximum severity rating of {max}. When adding or updating the severity
+          of reports for this asset, the severity will be limited to {max} or lower.
+        </Callout>
+      ) : null}
+      {scope && exceeded ? (
+        <Callout tone="warning" title="Above the maximum severity rating">
+          {scope.assetIdentifier} has a maximum severity rating of {max}. HackerOne limits reports for this
+          asset to {max} or lower.
+        </Callout>
+      ) : null}
+      <div role="radiogroup" aria-label="Severity" className="flex flex-col gap-2">
+        <ChoiceCard
+          id={focusId}
+          checked={choice === "without"}
+          label="Submit report without severity"
+          onSelect={() => {
+            onChoiceChange("without");
+          }}
+        />
+        <ChoiceCard
+          checked={choice === "with"}
+          label="Submit report with severity"
+          onSelect={() => {
+            onChoiceChange("with");
+          }}
+        />
+      </div>
+      {choice === "with" ? (
+        <div className="flex flex-col gap-3 rounded-md border border-line bg-surface p-3">
+          <div className="flex items-center gap-3">
+            <label className="text-[13px] font-medium text-muted" htmlFor={`${focusId}-method`}>
+              Calculation method
+            </label>
+            <Select
+              id={`${focusId}-method`}
+              value={method}
+              options={METHOD_OPTIONS}
+              onValueChange={onMethodChange}
+              className="w-40"
+            />
+          </div>
+          {method === "manual" ? (
+            <div role="radiogroup" aria-label="Rating" className="grid grid-cols-5 gap-1">
+              {SEVERITY_ORDER.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  role="radio"
+                  aria-checked={rating === option}
+                  onClick={() => {
+                    onRatingChange(option);
+                  }}
+                  className="inline-flex h-8 cursor-default items-center justify-center gap-1.5 rounded-md border border-line px-1 text-[13px] text-muted transition-colors hover:border-line-strong hover:text-ink aria-checked:border-line-strong aria-checked:bg-raised aria-checked:text-ink"
+                >
+                  <span className={cn("size-1.5 shrink-0 rounded-full", SEVERITY_DOT[option])} aria-hidden />
+                  {humanize(option)}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <>
+              <CvssCalculator
+                layout="grid"
+                value={cvssVector}
+                onChange={(vector, _score, severity) => {
+                  onCvssChange(vector, severity);
+                }}
+              />
+              <p className="text-[13px] text-faint">
+                The Hacker API accepts a rating only, so the vector is added to the description under a CVSS
+                heading.
+              </p>
+            </>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}

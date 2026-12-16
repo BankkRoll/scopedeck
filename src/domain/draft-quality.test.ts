@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DraftContent } from "@/ipc/workspace";
-import { draftQuality, type DraftCheckId } from "./draft-quality";
+import { draftQuality, hasPlaceholders, type DraftCheckId } from "./draft-quality";
 import { templateForWeakness } from "./report-templates";
 
 const strong: DraftContent = {
@@ -135,5 +135,13 @@ describe("draftQuality", () => {
       impact: template.impact,
     };
     expect(failed(draft)).toContain("no-placeholders");
+  });
+});
+
+describe("hasPlaceholders", () => {
+  it("spots template prompts and TODOs, not ordinary brackets", () => {
+    expect(hasPlaceholders("## Summary\n\n[Describe the issue.]")).toBe(true);
+    expect(hasPlaceholders("TODO: add the request")).toBe(true);
+    expect(hasPlaceholders("See [the docs](https://example.com) and arr[0].")).toBe(false);
   });
 });

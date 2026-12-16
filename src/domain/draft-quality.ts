@@ -130,6 +130,16 @@ const PATH_PATTERN = /(?:^|[\s`'"(])\/[A-Za-z0-9_.~-]+\/[A-Za-z0-9_.~{}:/-]*/m;
 const PLACEHOLDER_PATTERN =
   /\bTODO\b|\bTBD\b|\bFIXME\b|lorem ipsum|\blorem\b|<\s*insert|\[\s*insert|\[\s*(?:describe|explain|paste|list|add)\b/i;
 
+/**
+ * Whether text still contains template prompts such as `[Describe …]` or a TODO. The composer
+ * uses it to show hackerone.com's "replace all the [square] sections" reminder only when it applies.
+ *
+ * @example hasPlaceholders("## Summary\n\n[Describe the issue.]"); // true
+ */
+export function hasPlaceholders(text: string): boolean {
+  return PLACEHOLDER_PATTERN.test(text);
+}
+
 function words(text: string): string[] {
   return text
     .toLowerCase()
@@ -196,7 +206,7 @@ export function draftQuality(content: DraftContent, context: DraftQualityContext
       id: "severity",
       label: "Severity set",
       passed: content.severityRating !== null,
-      hint: "Choose a severity, or calculate one with CVSS.",
+      hint: "Estimate the severity of this issue, or calculate it with CVSS.",
       weight: 5,
     },
     {
@@ -227,7 +237,7 @@ export function draftQuality(content: DraftContent, context: DraftQualityContext
     {
       id: "no-placeholders",
       label: "No placeholder text",
-      passed: !PLACEHOLDER_PATTERN.test(everything),
+      passed: !hasPlaceholders(everything),
       hint: "Replace leftover template prompts, TODOs and filler text.",
       weight: 10,
     },
