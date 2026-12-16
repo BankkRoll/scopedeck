@@ -1,0 +1,1955 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>HackerOne Wrapped 2026</title>
+    <meta
+      name="claude:search"
+      content="A cinematic year-in-review film for a bug bounty hunter's HackerOne year. Tens of thousands of particles morph in 3D between a handle, a network of reports, a skyline of months, a night-owl clock, a severity helix, a bounty figure and a galaxy, cut to a generated soundtrack. It plays like a Spotify Wrapped story with tap, swipe and hold-to-pause, flat color wipes and large editorial type. Runs on sample data."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Familjen+Grotesk:wght@400;500;600&display=swap"
+    />
+    <style>
+      :root {
+        --bg: #14110f;
+        --ink: #f4efe6;
+        --sl: env(safe-area-inset-left, 0px);
+        --sr: env(safe-area-inset-right, 0px);
+        --st: env(safe-area-inset-top, 0px);
+        --sb: env(safe-area-inset-bottom, 0px);
+        --pad: clamp(16px, 4.2vw, 60px);
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+        -webkit-tap-highlight-color: transparent;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        height: 100dvh;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.5 "Familjen Grotesk",
+          system-ui,
+          sans-serif;
+        overflow: hidden;
+        overscroll-behavior: none;
+        transition: color 0.8s;
+      }
+      body {
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: 3px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      #bgA,
+      #wipe {
+        position: fixed;
+        inset: 0;
+      }
+      #bgA {
+        background: #14110f;
+      }
+      #wipe {
+        clip-path: circle(0 at 50% 50%);
+      }
+      #gl {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      #grain {
+        position: fixed;
+        inset: -50%;
+        pointer-events: none;
+        opacity: 0.13;
+        mix-blend-mode: overlay;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+        animation: g 1s steps(6) infinite;
+      }
+      @keyframes g {
+        0% {
+          transform: translate(0, 0);
+        }
+        33% {
+          transform: translate(-4%, 3%);
+        }
+        66% {
+          transform: translate(3%, -5%);
+        }
+        100% {
+          transform: translate(-2%, 2%);
+        }
+      }
+      #vig {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background: radial-gradient(130% 100% at 60% 40%, transparent 55%, rgba(0, 0, 0, 0.26));
+      }
+    </style>
+    <div id="bgA" aria-hidden="true"></div>
+    <div id="wipe" aria-hidden="true"></div>
+    <canvas id="gl" aria-hidden="true"></canvas>
+    <div id="grain" aria-hidden="true"></div>
+    <div id="vig" aria-hidden="true"></div>
+
+    <style>
+      #top {
+        position: fixed;
+        top: calc(var(--st) + clamp(8px, 1.8vw, 20px));
+        left: calc(var(--sl) + var(--pad));
+        right: calc(var(--sr) + var(--pad));
+        z-index: 4;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        opacity: 0;
+        transition: opacity 0.6s;
+      }
+      .on #top {
+        opacity: 1;
+      }
+      #bars {
+        display: flex;
+        gap: 5px;
+      }
+      #bars button {
+        flex: 1;
+        height: 22px;
+        padding: 0;
+        border: 0;
+        background: none;
+        display: flex;
+        align-items: center;
+      }
+      #bars i {
+        display: block;
+        width: 100%;
+        height: 3px;
+        border-radius: 3px;
+        background: currentColor;
+        opacity: 0.2;
+        position: relative;
+        overflow: hidden;
+        transition:
+          opacity 0.4s,
+          height 0.3s;
+      }
+      #bars b {
+        position: absolute;
+        inset: 0;
+        background: currentColor;
+        transform-origin: left;
+        transform: scaleX(0);
+      }
+      #bars button[aria-current="step"] i {
+        opacity: 0.38;
+        height: 4px;
+      }
+      #bars button:hover i {
+        opacity: 0.5;
+      }
+      #meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 14px;
+        gap: 12px;
+      }
+      #meta span:first-child {
+        font-weight: 600;
+      }
+      #meta span:last-child {
+        opacity: 0.7;
+      }
+      .held #top,
+      .held #ctl,
+      .held #note {
+        opacity: 0;
+      }
+    </style>
+    <div id="top">
+      <div id="bars" role="tablist" aria-label="Scenes"></div>
+      <div id="meta"><span id="sname"></span><span id="scount"></span></div>
+    </div>
+
+    <style>
+      #copy {
+        position: fixed;
+        left: calc(var(--sl) + var(--pad));
+        right: calc(var(--sr) + var(--pad));
+        bottom: calc(var(--sb) + clamp(84px, 12vh, 124px));
+        z-index: 3;
+        max-width: min(980px, 60vw);
+        pointer-events: none;
+        transition: opacity 0.4s;
+      }
+      #kick {
+        font-size: clamp(15px, 1.4vw, 20px);
+        margin: 0 0 0.5em;
+        opacity: 0.88;
+      }
+      #head {
+        font-family: "Instrument Serif", serif;
+        font-weight: 400;
+        font-size: clamp(38px, min(7.2vw, 12vh), 132px);
+        line-height: 0.95;
+        letter-spacing: -0.02em;
+        margin: 0;
+        text-wrap: balance;
+      }
+      .w {
+        display: inline-block;
+        overflow: hidden;
+        vertical-align: top;
+        padding-bottom: 0.1em;
+        margin-bottom: -0.1em;
+      }
+      .w span {
+        display: inline-block;
+        transform: translateY(108%);
+        transition: transform 0.95s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      #copy.show .w span {
+        transform: none;
+      }
+      #stats {
+        display: none;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: clamp(12px, 2vw, 28px);
+        margin-top: clamp(16px, 3vh, 32px);
+        pointer-events: auto;
+        opacity: 0;
+        transform: translateY(16px);
+        transition:
+          opacity 0.8s 0.5s,
+          transform 0.8s 0.5s;
+      }
+      .last #stats {
+        display: grid;
+      }
+      #copy.show #stats {
+        opacity: 1;
+        transform: none;
+      }
+      #stats div {
+        border-top: 1.5px solid currentColor;
+        padding-top: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      #stats strong {
+        font-family: "Instrument Serif", serif;
+        font-weight: 400;
+        font-size: clamp(28px, 3.4vw, 48px);
+        line-height: 1;
+      }
+      #stats span {
+        font-size: 14px;
+        opacity: 0.75;
+      }
+      #ctl {
+        position: fixed;
+        right: calc(var(--sr) + var(--pad));
+        bottom: calc(var(--sb) + clamp(18px, 3.6vh, 40px));
+        display: flex;
+        gap: 10px;
+        z-index: 4;
+        opacity: 0;
+        transition: opacity 0.6s;
+      }
+      .on #ctl {
+        opacity: 1;
+      }
+      .btn {
+        height: 48px;
+        min-width: 48px;
+        padding: 0 20px;
+        border-radius: 999px;
+        border: 1.5px solid currentColor;
+        background: transparent;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        font-weight: 500;
+        font-size: 16px;
+        white-space: nowrap;
+      }
+      .btn.ic {
+        padding: 0;
+        width: 48px;
+      }
+      .btn.solid {
+        background: var(--ink);
+        color: var(--bg);
+        border-color: var(--ink);
+      }
+      #acts {
+        display: none;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-top: clamp(14px, 2.6vh, 24px);
+        pointer-events: auto;
+      }
+      .last #acts {
+        display: flex;
+      }
+      .last #note {
+        display: none;
+      }
+      .rec #top,
+      .rec #ctl,
+      .rec #copy,
+      .rec #note {
+        visibility: hidden;
+      }
+      #note {
+        position: fixed;
+        left: calc(var(--sl) + var(--pad));
+        bottom: calc(var(--sb) + clamp(30px, 4.6vh, 52px));
+        font-size: 13px;
+        opacity: 0.72;
+        z-index: 3;
+        transition: opacity 0.4s;
+      }
+      body:not(.on) #note {
+        top: calc(var(--st) + clamp(16px, 2.4vw, 28px));
+        bottom: auto;
+      }
+      @media (max-aspect-ratio: 21/20) {
+        #copy {
+          max-width: none;
+          bottom: calc(var(--sb) + 92px);
+        }
+        #head {
+          font-size: clamp(36px, 10.6vw, 96px);
+        }
+        #stats {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        #note {
+          bottom: calc(var(--sb) + 34px);
+        }
+        #prev {
+          display: none;
+        }
+      }
+      @media (max-width: 420px) {
+        .btn {
+          padding: 0 16px;
+        }
+        #ctl {
+          gap: 8px;
+        }
+      }
+      @media (max-height: 520px) and (min-aspect-ratio: 21/20) {
+        #copy {
+          bottom: calc(var(--sb) + 70px);
+          max-width: 58vw;
+        }
+        #head {
+          font-size: clamp(28px, 11vh, 64px);
+        }
+        #kick {
+          font-size: 14px;
+        }
+        #stats {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          margin-top: 10px;
+        }
+        #stats strong {
+          font-size: 26px;
+        }
+        #ctl {
+          bottom: calc(var(--sb) + 12px);
+        }
+        .btn {
+          height: 44px;
+          min-width: 44px;
+        }
+        .btn.ic {
+          width: 44px;
+        }
+        #note {
+          bottom: calc(var(--sb) + 22px);
+        }
+        #meta {
+          display: none;
+        }
+      }
+    </style>
+    <div id="copy" aria-live="polite">
+      <p id="kick"></p>
+      <h1 id="head"></h1>
+      <div id="stats"></div>
+      <div id="acts">
+        <button class="btn solid" id="savebtn">Save video</button
+        ><button class="btn" id="copybtn">Copy recap</button>
+      </div>
+    </div>
+    <p id="note">Sample data</p>
+    <div id="ctl">
+      <button class="btn ic" id="snd" aria-label="Mute sound"></button>
+      <button class="btn ic" id="pause" aria-label="Pause"></button>
+      <button class="btn ic" id="prev" aria-label="Previous scene">
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <path d="M15 18l-6-6 6-6" />
+        </svg>
+      </button>
+      <button class="btn solid" id="next">Next</button>
+    </div>
+
+    <style>
+      #start {
+        position: fixed;
+        inset: 0;
+        z-index: 5;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        padding: calc(var(--st) + var(--pad)) calc(var(--sr) + var(--pad)) calc(var(--sb) + var(--pad))
+          calc(var(--sl) + var(--pad));
+        gap: clamp(16px, 3vh, 28px);
+        transition: opacity 0.8s;
+      }
+      #start h2 {
+        font-family: "Instrument Serif", serif;
+        font-weight: 400;
+        font-size: clamp(48px, min(9vw, 15vh), 168px);
+        line-height: 0.92;
+        letter-spacing: -0.025em;
+        margin: 0;
+        max-width: 11ch;
+      }
+      #start h2 em {
+        font-style: italic;
+      }
+      #start p {
+        margin: 0;
+        max-width: 46ch;
+        font-size: clamp(15px, 1.4vw, 19px);
+        opacity: 0.85;
+      }
+      #start .row {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      #start small {
+        font-size: 14px;
+        opacity: 0.7;
+      }
+      .on #start {
+        opacity: 0;
+        pointer-events: none;
+      }
+      @media (max-height: 520px) and (min-aspect-ratio: 21/20) {
+        #start h2 {
+          font-size: clamp(36px, 13vh, 72px);
+        }
+        #start small {
+          display: none;
+        }
+      }
+    </style>
+    <section id="start">
+      <h2>Your <em>2026</em> on HackerOne.</h2>
+      <p>
+        Every report, payout and late-night submit, rebuilt as one minute of moving image. Best with sound on.
+      </p>
+      <div class="row">
+        <button class="btn solid" id="play">Play with sound</button>
+        <button class="btn" id="mute">Play muted</button>
+      </div>
+      <small>Tap the right side to skip, the left to go back, hold anywhere to pause.</small>
+    </section>
+
+    <style>
+      #sheet {
+        position: fixed;
+        inset: 0;
+        z-index: 8;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: calc(var(--st) + 16px) calc(var(--sr) + 16px) calc(var(--sb) + 16px) calc(var(--sl) + 16px);
+        background: rgba(10, 9, 8, 0.62);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        touch-action: auto;
+      }
+      #sheet[hidden] {
+        display: none;
+      }
+      .card[hidden] {
+        display: none;
+      }
+      .card {
+        background: var(--bg);
+        color: var(--ink);
+        border-radius: 22px;
+        padding: clamp(20px, 3vw, 32px);
+        width: min(560px, 100%);
+        max-height: 100%;
+        overflow: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+      }
+      .card h3 {
+        font-family: "Instrument Serif", serif;
+        font-weight: 400;
+        font-size: clamp(32px, 4vw, 44px);
+        line-height: 1;
+        margin: 0;
+      }
+      .card p {
+        margin: 0;
+        opacity: 0.82;
+      }
+      .opts {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .opts label {
+        border: 1.5px solid currentColor;
+        border-radius: 14px;
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        cursor: pointer;
+        opacity: 0.6;
+        transition: opacity 0.2s;
+      }
+      .opts label:has(input:checked) {
+        opacity: 1;
+        box-shadow: inset 0 0 0 1.5px currentColor;
+      }
+      .opts input {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+      }
+      .opts strong {
+        font-size: 17px;
+      }
+      .opts span {
+        font-size: 14px;
+        opacity: 0.8;
+      }
+      .chk {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        min-height: 44px;
+        cursor: pointer;
+      }
+      .chk input {
+        width: 22px;
+        height: 22px;
+        accent-color: currentColor;
+      }
+      .card .row {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      #pv {
+        display: flex;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.25);
+        border-radius: 14px;
+        overflow: hidden;
+      }
+      #pv canvas,
+      #pv video {
+        display: block;
+        max-width: 100%;
+        max-height: min(58vh, 520px);
+        width: auto;
+        height: auto;
+      }
+      #meter {
+        height: 4px;
+        border-radius: 4px;
+        background: currentColor;
+        opacity: 0.2;
+        position: relative;
+        overflow: hidden;
+      }
+      #meter b {
+        position: absolute;
+        inset: 0;
+        background: currentColor;
+        opacity: 1;
+        transform-origin: left;
+        transform: scaleX(0);
+      }
+    </style>
+    <section id="sheet" hidden>
+      <div class="card" id="pick">
+        <h3>Save your film</h3>
+        <p>
+          Renders the full minute in real time with the soundtrack, clean, without the buttons or progress
+          bar.
+        </p>
+        <div class="opts">
+          <label
+            ><input type="radio" name="fmt" id="fmtv" value="v" checked /><strong>Vertical 9:16</strong
+            ><span>Stories, TikTok, Reels</span></label
+          >
+          <label
+            ><input type="radio" name="fmt" id="fmtw" value="w" /><strong>Wide 16:9</strong
+            ><span>X, YouTube, decks</span></label
+          >
+        </div>
+        <label class="chk"><input type="checkbox" id="caps" checked />Burn in the captions</label>
+        <div class="row">
+          <button class="btn solid" id="render">Render video</button
+          ><button class="btn" id="cancel1">Cancel</button>
+        </div>
+      </div>
+      <div class="card" id="working" hidden>
+        <h3>Rendering</h3>
+        <div id="pv"></div>
+        <div id="meter"><b></b></div>
+        <p id="wtxt">Keep this tab open.</p>
+        <div class="row"><button class="btn" id="cancel2">Stop</button></div>
+      </div>
+      <div class="card" id="done" hidden>
+        <h3>Your film is ready</h3>
+        <div id="pv2"></div>
+        <p id="dtxt"></p>
+        <div class="row">
+          <button class="btn solid" id="dl">Download</button><button class="btn" id="close">Close</button>
+        </div>
+      </div>
+    </section>
+
+    <script type="importmap">
+      { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+    </script>
+    <script type="module">
+      import * as THREE from "three";
+      {
+        const D = {
+          handle: "bankk",
+          reports: 47,
+          valid: 31,
+          programs: 9,
+          months: [3, 5, 11, 4, 2, 6, 3, 7, 1, 4, 2, 5],
+          hours: [5, 7, 9, 6, 3, 1, 0, 0, 1, 1, 2, 2, 3, 2, 2, 3, 2, 2, 3, 3, 4, 4, 5, 5],
+          crit: 4,
+          cwe: "CWE-639",
+          weak: "IDOR",
+          paid: "$12,450",
+          top: "$4,000",
+          signal: "6.42",
+          pct: "4%",
+        };
+
+        const SCENES = [
+          {
+            name: "Intro",
+            bg: "#2337C6",
+            ink: "#F4EFE6",
+            ac: "#FF5A36",
+            kick: "This was your year on HackerOne.",
+            head: "@" + D.handle,
+            form: "handle",
+            rx: 0,
+            spin: 0,
+          },
+          {
+            name: "Reports",
+            bg: "#E5401F",
+            ink: "#FFF3E8",
+            ac: "#14110F",
+            kick: "Reports filed",
+            head: D.reports + " sent. " + D.valid + " landed.",
+            form: "net",
+            rx: 0.25,
+            spin: 0.12,
+          },
+          {
+            name: "Months",
+            bg: "#14110F",
+            ink: "#EDE6DA",
+            ac: "#E5401F",
+            kick: "Twelve months, one tower each",
+            head: "March was the loudest.",
+            form: "city",
+            rx: 0.22,
+            spin: "sway",
+          },
+          {
+            name: "Hours",
+            bg: "#0E3B43",
+            ink: "#EAF4F2",
+            ac: "#FFB000",
+            kick: "Submissions by hour of day",
+            head: "Most of it happened after 2 a.m.",
+            form: "clock",
+            rx: 0.55,
+            spin: 0.05,
+          },
+          {
+            name: "Severity",
+            bg: "#EDE6DA",
+            ink: "#14110F",
+            ac: "#E5401F",
+            kick: "Sorted by severity",
+            head: D.crit + " of them were critical.",
+            form: "helix",
+            rx: 0.08,
+            spin: 0.3,
+          },
+          {
+            name: "Weakness",
+            bg: "#2337C6",
+            ink: "#F4EFE6",
+            ac: "#FFD23F",
+            kick: "Most reported weakness",
+            head: D.weak + " was your weapon.",
+            form: "cwe",
+            rx: 0,
+            spin: 0,
+          },
+          {
+            name: "Bounties",
+            bg: "#F2B705",
+            ink: "#14110F",
+            ac: "#2337C6",
+            kick: "Biggest single bounty " + D.top,
+            head: "Paid across " + D.programs + " programs.",
+            form: "paid",
+            rx: 0,
+            spin: 0,
+          },
+          {
+            name: "Standing",
+            bg: "#3A0F2E",
+            ink: "#F4EFE6",
+            ac: "#F2B705",
+            kick: "Signal " + D.signal,
+            head: "Top " + D.pct + " of every hacker.",
+            form: "galaxy",
+            rx: 1.02,
+            spin: 0.08,
+          },
+          {
+            name: "Recap",
+            bg: "#14110F",
+            ink: "#F4EFE6",
+            ac: "#E5401F",
+            kick: "That is a wrap, @" + D.handle + ".",
+            head: "See you in 2027.",
+            form: "year",
+            rx: 0,
+            spin: 0,
+            last: true,
+          },
+        ];
+        const STATS = [
+          [D.reports, "reports filed"],
+          [D.valid, "landed"],
+          [D.paid, "paid out"],
+          ["Top " + D.pct, "by signal"],
+        ];
+        const LEN = 8,
+          MORPH = 2.2;
+        const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+        const $ = (id) => document.getElementById(id);
+        const coarse = matchMedia("(pointer: coarse)").matches;
+        const N = coarse || Math.min(innerWidth, innerHeight) < 700 ? 22000 : 42000;
+
+        const IC = {
+          on: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 010 7M19 5a10 10 0 010 14"/></svg>',
+          off: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>',
+          pause:
+            '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
+          play: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg>',
+        };
+
+        $("bars").innerHTML = SCENES.map(
+          (s, i) =>
+            '<button role="tab" aria-label="' + s.name + '" data-i="' + i + '"><i><b></b></i></button>',
+        ).join("");
+        const segs = [...$("bars").children],
+          fills = segs.map((s) => s.querySelector("b"));
+        $("stats").innerHTML = STATS.map(
+          ([v, l]) => "<div><strong>" + v + "</strong><span>" + l + "</span></div>",
+        ).join("");
+
+        const rnd = (() => {
+          let s = 1337;
+          return () => (s = (s * 16807) % 2147483647) / 2147483647;
+        })();
+        const gauss = () => {
+          let u = 0,
+            v = 0;
+          while (!u) u = rnd();
+          while (!v) v = rnd();
+          return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.2832 * v);
+        };
+        const fib = (i, n, r) => {
+          const y = 1 - (i / (n - 1)) * 2,
+            q = Math.sqrt(1 - y * y),
+            p = i * 2.399963;
+          return [Math.cos(p) * q * r, y * r, Math.sin(p) * q * r];
+        };
+        const blank = () => new Float32Array(N * 4);
+        const put = (a, i, x, y, z, w) => {
+          a[i * 4] = x;
+          a[i * 4 + 1] = y;
+          a[i * 4 + 2] = z;
+          a[i * 4 + 3] = w;
+        };
+
+        function textForm(str, width, italic) {
+          const c = document.createElement("canvas"),
+            W = 1400,
+            H = 520;
+          c.width = W;
+          c.height = H;
+          const g = c.getContext("2d"),
+            f = (s) => (italic ? "italic " : "") + s + 'px "Instrument Serif", serif';
+          g.fillStyle = "#fff";
+          g.textAlign = "center";
+          g.textBaseline = "middle";
+          let fs = 360;
+          g.font = f(fs);
+          while (g.measureText(str).width > W * 0.94 && fs > 60) g.font = f((fs -= 10));
+          g.fillText(str, W / 2, H / 2);
+          const d = g.getImageData(0, 0, W, H).data,
+            px = [];
+          let x0 = W,
+            x1 = 0,
+            y0 = H,
+            y1 = 0;
+          for (let y = 0; y < H; y += 2)
+            for (let x = 0; x < W; x += 2)
+              if (d[(y * W + x) * 4 + 3] > 140) {
+                px.push(x, y);
+                if (x < x0) x0 = x;
+                if (x > x1) x1 = x;
+                if (y < y0) y0 = y;
+                if (y > y1) y1 = y;
+              }
+          const a = blank(),
+            k = width / (x1 - x0 || 1),
+            cx = (x0 + x1) / 2,
+            cy = (y0 + y1) / 2,
+            cnt = px.length / 2;
+          for (let i = 0; i < N; i++) {
+            if (i < N * 0.9 && cnt) {
+              const j = Math.floor(rnd() * cnt) * 2;
+              put(
+                a,
+                i,
+                (px[j] - cx + rnd() * 2) * k,
+                -(px[j + 1] - cy + rnd() * 2) * k,
+                gauss() * 0.05,
+                rnd() < 0.05 ? 1 : 0,
+              );
+            } else {
+              const r = width * 0.45 + rnd() * width * 0.35,
+                t = rnd() * 6.2832;
+              put(a, i, Math.cos(t) * r, gauss() * width * 0.2, Math.sin(t) * r - 1.5, 0);
+            }
+          }
+          return { a, w: width / 2 + 0.2, h: ((y1 - y0) * k) / 2 + 0.3 };
+        }
+
+        function netForm() {
+          const a = blank(),
+            K = D.reports,
+            C = [],
+            links = [];
+          for (let k = 0; k < K; k++) C.push(fib(k, K, 1.7 + ((k * 7) % 5) * 0.1));
+          for (let k = 0; k < K; k++) {
+            const d = C.map((c, j) => [Math.hypot(c[0] - C[k][0], c[1] - C[k][1], c[2] - C[k][2]), j]).sort(
+              (p, q) => p[0] - q[0],
+            );
+            links.push([k, d[1][1]], [k, d[2][1]], [k, d[3][1]]);
+          }
+          for (let i = 0; i < N; i++) {
+            const r = rnd();
+            if (r < 0.34) {
+              const k = i % K,
+                c = C[k],
+                s = k < D.crit ? 0.16 : k < D.valid ? 0.09 : 0.05;
+              put(a, i, c[0] + gauss() * s, c[1] + gauss() * s, c[2] + gauss() * s, k < D.crit ? 1 : 0);
+            } else if (r < 0.66) {
+              const l = links[i % links.length],
+                A = C[l[0]],
+                B = C[l[1]],
+                t = rnd();
+              put(
+                a,
+                i,
+                A[0] + (B[0] - A[0]) * t + gauss() * 0.012,
+                A[1] + (B[1] - A[1]) * t + gauss() * 0.012,
+                A[2] + (B[2] - A[2]) * t + gauss() * 0.012,
+                0,
+              );
+            } else {
+              const p = fib(Math.floor(rnd() * 4000), 4000, 2.6 + gauss() * 0.3);
+              put(a, i, p[0], p[1], p[2], 0);
+            }
+          }
+          return { a, w: 2.7, h: 2.7 };
+        }
+
+        function cityForm() {
+          const a = blank(),
+            m = D.months,
+            max = Math.max(...m),
+            vol = m.map((v) => 0.2 + v / max),
+            tot = vol.reduce((s, v) => s + v, 0),
+            peak = m.indexOf(max),
+            base = -1.5;
+          let i = 0;
+          const ground = Math.floor(N * 0.18);
+          for (; i < ground; i++)
+            put(
+              a,
+              i,
+              Math.round((rnd() - 0.5) * 36) / 4 + gauss() * 0.01,
+              base,
+              Math.round((rnd() - 0.5) * 16) / 4 + gauss() * 0.01,
+              0,
+            );
+          for (let b = 0; b < 12; b++) {
+            const cnt = Math.floor(((N - ground) * vol[b]) / tot),
+              h = 0.15 + (m[b] / max) * 3,
+              x = -3.6 + b * 0.655,
+              w = 0.44;
+            for (let j = 0; j < cnt && i < N; j++, i++) {
+              const f = Math.floor(rnd() * 3);
+              let px = x + (rnd() - 0.5) * w,
+                pz = (rnd() - 0.5) * w,
+                py = base + rnd() * h;
+              if (f === 0) pz = (rnd() < 0.5 ? -0.5 : 0.5) * w;
+              else if (f === 1) px = x + (rnd() < 0.5 ? -0.5 : 0.5) * w;
+              else py = base + h;
+              put(a, i, px, py, pz, b === peak ? 1 : 0);
+            }
+          }
+          for (; i < N; i++) put(a, i, (rnd() - 0.5) * 9, base, (rnd() - 0.5) * 4, 0);
+          return { a, w: 4.3, h: 1.9 };
+        }
+
+        function clockForm() {
+          const a = blank(),
+            hs = D.hours,
+            max = Math.max(...hs),
+            peak = hs.indexOf(max);
+          for (let i = 0; i < N; i++) {
+            const r = rnd();
+            if (r < 0.62) {
+              const h = Math.floor(rnd() * 24),
+                len = 0.15 + (hs[h] / max) * 1.9,
+                ang = Math.PI / 2 - (h / 24) * 6.2832,
+                t = rnd(),
+                rr = 0.75 + t * len,
+                wd = gauss() * 0.045;
+              put(
+                a,
+                i,
+                Math.cos(ang) * rr - Math.sin(ang) * wd,
+                Math.sin(ang) * rr + Math.cos(ang) * wd,
+                gauss() * 0.03 + (t > 0.97 ? 0.05 : 0),
+                h === peak ? 1 : 0,
+              );
+            } else if (r < 0.8) {
+              const ang = rnd() * 6.2832,
+                rr = 0.62 + gauss() * 0.015;
+              put(a, i, Math.cos(ang) * rr, Math.sin(ang) * rr, gauss() * 0.02, 0);
+            } else if (r < 0.9) {
+              const h = Math.floor(rnd() * 24),
+                ang = Math.PI / 2 - (h / 24) * 6.2832,
+                rr = 2.85 + gauss() * 0.02;
+              put(
+                a,
+                i,
+                Math.cos(ang) * rr + gauss() * 0.03,
+                Math.sin(ang) * rr + gauss() * 0.03,
+                0,
+                h === peak ? 1 : 0,
+              );
+            } else {
+              const ang = rnd() * 6.2832,
+                rr = 3.2 + Math.abs(gauss()) * 0.6;
+              put(a, i, Math.cos(ang) * rr, Math.sin(ang) * rr, gauss() * 0.2, 0);
+            }
+          }
+          return { a, w: 3.1, h: 2.4 };
+        }
+
+        function helixForm() {
+          const a = blank(),
+            cut = 1 - D.crit / D.reports;
+          for (let i = 0; i < N; i++) {
+            const t = rnd(),
+              r = rnd();
+            if (r < 0.78) {
+              const ang = t * 6.2832 * 2.4,
+                s = r < 0.39 ? 0 : Math.PI,
+                rad = 1.05 + gauss() * 0.04;
+              put(
+                a,
+                i,
+                Math.cos(ang + s) * rad,
+                -1.9 + t * 3.8 + gauss() * 0.02,
+                Math.sin(ang + s) * rad,
+                t > cut ? 1 : 0,
+              );
+            } else {
+              const tt = Math.round(t * 60) / 60,
+                aa = tt * 6.2832 * 2.4,
+                q = rnd() * 2 - 1;
+              put(a, i, Math.cos(aa) * q * 1.05, -1.9 + tt * 3.8, Math.sin(aa) * q * 1.05, tt > cut ? 1 : 0);
+            }
+          }
+          return { a, w: 1.35, h: 2.1 };
+        }
+
+        function galaxyForm() {
+          const a = blank(),
+            core = parseFloat(D.pct) / 100;
+          for (let i = 0; i < N; i++) {
+            if (rnd() < core * 3) {
+              put(a, i, gauss() * 0.18, gauss() * 0.1, gauss() * 0.18, 1);
+              continue;
+            }
+            const r = 0.3 + Math.pow(rnd(), 0.7) * 3.4,
+              arm = Math.floor(rnd() * 3) * 2.094,
+              ang = arm + r * 1.15 + (gauss() * 0.22) / (r * 0.4 + 0.3);
+            put(a, i, Math.cos(ang) * r, gauss() * 0.06 * (3.6 - r) * 0.4, Math.sin(ang) * r, 0);
+          }
+          return { a, w: 3.7, h: 1.9 };
+        }
+        function dotForm() {
+          const a = blank();
+          for (let i = 0; i < N; i++) put(a, i, gauss() * 0.22, gauss() * 0.22, gauss() * 0.22, 0);
+          return { a, w: 0.9, h: 0.9 };
+        }
+
+        const canvas = $("gl");
+        let renderer;
+        try {
+          renderer = new THREE.WebGLRenderer({
+            canvas,
+            antialias: false,
+            alpha: true,
+            premultipliedAlpha: false,
+            powerPreference: "high-performance",
+          });
+        } catch (e) {
+          $("start").querySelector("p").textContent =
+            "This film needs WebGL, which this browser has turned off.";
+        }
+        if (renderer) {
+          renderer.setPixelRatio(Math.min(devicePixelRatio, coarse ? 1.75 : 2));
+          renderer.setClearColor(0x000000, 0);
+          const scene = new THREE.Scene(),
+            cam = new THREE.PerspectiveCamera(35, 1, 0.1, 100),
+            DIST = 10;
+          const anchor = new THREE.Group(),
+            pivot = new THREE.Group();
+          anchor.add(pivot);
+          scene.add(anchor);
+
+          const dot = dotForm();
+          const geo = new THREE.BufferGeometry();
+          const from = new THREE.BufferAttribute(dot.a.slice(), 4),
+            to = new THREE.BufferAttribute(dot.a.slice(), 4);
+          const seed = new Float32Array(N);
+          for (let i = 0; i < N; i++) seed[i] = rnd();
+          geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+          geo.setAttribute("aFrom", from);
+          geo.setAttribute("aTo", to);
+          geo.setAttribute("aSeed", new THREE.BufferAttribute(seed, 1));
+          geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 60);
+
+          const U = {
+            uMix: { value: 1 },
+            uTime: { value: 0 },
+            uBeat: { value: 0 },
+            uCalm: { value: 0 },
+            uPR: { value: renderer.getPixelRatio() },
+            uScale: { value: 1 },
+            uInk: { value: new THREE.Color("#F4EFE6") },
+            uAc: { value: new THREE.Color("#E5401F") },
+          };
+          pivot.add(
+            new THREE.Points(
+              geo,
+              new THREE.ShaderMaterial({
+                uniforms: U,
+                transparent: true,
+                depthWrite: false,
+                vertexShader: `
+    attribute vec4 aFrom; attribute vec4 aTo; attribute float aSeed;
+    uniform float uMix,uTime,uBeat,uCalm,uPR,uScale; varying float vA; varying float vF;
+    void main(){
+      float t=clamp(uMix*1.5-aSeed*.5,0.,1.); t=t<.5?4.*t*t*t:1.-pow(-2.*t+2.,3.)/2.;
+      vec3 p=mix(aFrom.xyz,aTo.xyz,t);
+      float b=sin(t*3.14159)*(1.-uCalm);
+      p+=b*vec3(sin(aSeed*91.+uTime*1.7),cos(aSeed*57.+uTime*1.3),sin(aSeed*33.-uTime*1.1))*(1.1+aSeed);
+      p+=(1.-uCalm)*.025*vec3(sin(uTime*.8+aSeed*60.),cos(uTime*.6+aSeed*40.),sin(uTime*.7+aSeed*20.));
+      p*=1.+uBeat*.018;
+      vA=mix(aFrom.w,aTo.w,t);
+      vec4 mv=modelViewMatrix*vec4(p,1.);
+      gl_Position=projectionMatrix*mv;
+      gl_PointSize=(15.+vA*14.)*uPR*(1.+uBeat*.35)*(.75+aSeed*.5)*mix(1.,uScale,.55)/-mv.z;
+      vF=smoothstep(17.,6.,-mv.z);
+    }`,
+                fragmentShader: `
+    uniform vec3 uInk,uAc; varying float vA; varying float vF;
+    void main(){ float d=length(gl_PointCoord-.5); if(d>.5) discard;
+      float a=smoothstep(.5,.1,d)*mix(.74,.96,vA)*(.35+.65*vF);
+      gl_FragColor=vec4(mix(uInk,uAc,vA),a); }`,
+              }),
+            ),
+          );
+
+          const forms = { dot };
+          const build = () => {
+            forms.handle = textForm("@" + D.handle, 5.4, true);
+            forms.net = netForm();
+            forms.city = cityForm();
+            forms.clock = clockForm();
+            forms.helix = helixForm();
+            forms.cwe = textForm(D.cwe, 5.6, false);
+            forms.paid = textForm(D.paid, 5.6, false);
+            forms.galaxy = galaxyForm();
+            forms.year = textForm("2026", 4.6, true);
+          };
+          document.fonts
+            .load('200px "Instrument Serif"')
+            .then(() => document.fonts.load('italic 200px "Instrument Serif"'))
+            .catch(() => {})
+            .then(build);
+
+          const inkTo = new THREE.Color("#F4EFE6"),
+            acTo = new THREE.Color("#E5401F");
+          let rec = null,
+            idx = -1,
+            sceneAt = 0,
+            playing = false,
+            paused = false,
+            ac = null,
+            master = null,
+            muted = false,
+            t0 = 0,
+            queued = null,
+            cur = forms.dot,
+            bgCur = "#14110F",
+            perfOff = 0,
+            perfPausedAt = 0;
+          const kicks = [];
+          const now = () =>
+            ac ? ac.currentTime : paused ? perfPausedAt : performance.now() / 1000 - perfOff;
+
+          const wipe = $("wipe"),
+            bgA = $("bgA");
+          function paint(col, x, y) {
+            document.documentElement.style.background = col;
+            if (reduce.matches) {
+              bgA.style.background = col;
+              bgCur = col;
+              return;
+            }
+            bgA.style.background = bgCur;
+            bgCur = col;
+            wipe.style.transition = "none";
+            wipe.style.background = col;
+            wipe.style.clipPath = "circle(0px at " + x + "px " + y + "px)";
+            void wipe.offsetWidth;
+            wipe.style.transition = "clip-path 1.05s cubic-bezier(.7,0,.2,1)";
+            wipe.style.clipPath =
+              "circle(" +
+              Math.ceil(Math.hypot(innerWidth, innerHeight) * 1.02) +
+              "px at " +
+              x +
+              "px " +
+              y +
+              "px)";
+          }
+          wipe.addEventListener("transitionend", () => {
+            bgA.style.background = bgCur;
+          });
+
+          function setCopy(s) {
+            const c = $("copy");
+            c.classList.remove("show");
+            const wrap = (str) =>
+              str
+                .split(" ")
+                .map(
+                  (w, i) =>
+                    '<span class="w"><span style="transition-delay:' + i * 55 + 'ms">' + w + "</span></span>",
+                )
+                .join(" ");
+            setTimeout(() => {
+              $("kick").innerHTML = wrap(s.kick);
+              $("head").innerHTML = wrap(s.head);
+              document.body.classList.toggle("last", !!s.last);
+              requestAnimationFrame(() => requestAnimationFrame(() => c.classList.add("show")));
+            }, 280);
+          }
+
+          function whoosh() {
+            if (!ac) return;
+            const t = ac.currentTime,
+              s = ac.createBufferSource(),
+              f = ac.createBiquadFilter(),
+              g = ac.createGain();
+            s.buffer = noise;
+            f.type = "bandpass";
+            f.Q.value = 2.5;
+            f.frequency.setValueAtTime(300, t);
+            f.frequency.exponentialRampToValueAtTime(5000, t + 0.55);
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.exponentialRampToValueAtTime(0.22, t + 0.4);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+            s.connect(f).connect(g).connect(master);
+            s.start(t);
+            s.stop(t + 0.75);
+          }
+
+          function go(i, x, y) {
+            if (!forms.year || i < 0 || i >= SCENES.length) return;
+            const s = SCENES[i];
+            from.array.set(idx < 0 ? forms.dot.a : to.array);
+            from.needsUpdate = true;
+            to.array.set(forms[s.form].a);
+            to.needsUpdate = true;
+            idx = i;
+            sceneAt = now();
+            cur = forms[s.form];
+            inkTo.set(s.ink);
+            acTo.set(s.ac);
+            document.documentElement.style.setProperty("--bg", s.bg);
+            document.documentElement.style.setProperty("--ink", s.ink);
+            if (rec) {
+              rec.wFrom = rec.wTo;
+              rec.wTo = s.bg;
+              rec.wAt = performance.now() / 1000;
+            }
+            paint(s.bg, x ?? innerWidth * 0.62, y ?? innerHeight * 0.45);
+            segs.forEach((b, k) => {
+              fills[k].style.transform = "scaleX(" + (k < i ? 1 : 0) + ")";
+              b.setAttribute("aria-selected", k === i);
+              if (k === i) b.setAttribute("aria-current", "step");
+              else b.removeAttribute("aria-current");
+            });
+            $("sname").textContent = s.name;
+            $("scount").textContent = i + 1 + " of " + SCENES.length;
+            $("next").textContent = s.last ? "Replay" : "Next";
+            setCopy(s);
+            whoosh();
+          }
+          function jump(target, x, y) {
+            if (paused) setPause(false);
+            if (!ac || muted || reduce.matches) return go(target, x, y);
+            const beat = 0.5,
+              n = now();
+            queued = { at: t0 + Math.ceil((n - t0 + 0.03) / beat) * beat, i: target, x, y };
+          }
+          function step(d, x, y) {
+            if (idx < 0) return;
+            if (d > 0 && SCENES[idx].last) return jump(0, x, y);
+            jump(Math.max(0, Math.min(SCENES.length - 1, idx + d)), x, y);
+          }
+          function setPause(p) {
+            if (!playing || p === paused) return;
+            paused = p;
+            if (ac) {
+              p ? ac.suspend() : ac.resume();
+            } else if (p) perfPausedAt = now();
+            else perfOff = performance.now() / 1000 - perfPausedAt;
+            $("pause").innerHTML = p ? IC.play : IC.pause;
+            $("pause").setAttribute("aria-label", p ? "Play" : "Pause");
+          }
+
+          const CH = [
+              [220, 261.63, 329.63],
+              [174.61, 220, 261.63],
+              [261.63, 329.63, 392],
+              [196, 246.94, 293.66],
+            ],
+            RT = [55, 43.65, 65.41, 49];
+          let noise,
+            stepN = 0,
+            nextT = 0,
+            spk = null,
+            recDest = null;
+          function initAudio() {
+            ac = new (window.AudioContext || window.webkitAudioContext)();
+            master = ac.createGain();
+            master.gain.value = 0.7;
+            const comp = ac.createDynamicsCompressor();
+            spk = ac.createGain();
+            spk.gain.value = muted ? 0 : 1;
+            master.connect(comp);
+            comp.connect(spk).connect(ac.destination);
+            try {
+              recDest = ac.createMediaStreamDestination();
+              comp.connect(recDest);
+            } catch (e) {
+              recDest = null;
+            }
+            noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+            const nd = noise.getChannelData(0);
+            for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+            t0 = ac.currentTime + 0.1;
+            nextT = t0;
+          }
+          const env = (g, t, a, peak, dec) => {
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.exponentialRampToValueAtTime(peak, t + a);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec);
+          };
+          function kickAt(t) {
+            const o = ac.createOscillator(),
+              g = ac.createGain();
+            o.frequency.setValueAtTime(150, t);
+            o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
+            env(g, t, 0.004, 1, 0.38);
+            o.connect(g).connect(master);
+            o.start(t);
+            o.stop(t + 0.5);
+            kicks.push(t);
+          }
+          function noiseAt(t, type, f, q, peak, dec) {
+            const s = ac.createBufferSource(),
+              fl = ac.createBiquadFilter(),
+              g = ac.createGain();
+            s.buffer = noise;
+            fl.type = type;
+            fl.frequency.value = f;
+            fl.Q.value = q;
+            env(g, t, 0.002, peak, dec);
+            s.connect(fl).connect(g).connect(master);
+            s.start(t);
+            s.stop(t + dec + 0.05);
+          }
+          function bassAt(t, f, lvl) {
+            const o = ac.createOscillator(),
+              fl = ac.createBiquadFilter(),
+              g = ac.createGain();
+            o.type = "sawtooth";
+            o.frequency.value = f;
+            fl.type = "lowpass";
+            fl.frequency.value = 260 + lvl * 80;
+            fl.Q.value = 6;
+            env(g, t, 0.01, 0.28, 0.22);
+            o.connect(fl).connect(g).connect(master);
+            o.start(t);
+            o.stop(t + 0.3);
+          }
+          function padAt(t, ch, dur, lvl) {
+            const fl = ac.createBiquadFilter(),
+              g = ac.createGain();
+            fl.type = "lowpass";
+            fl.frequency.setValueAtTime(500 + lvl * 200, t);
+            fl.frequency.linearRampToValueAtTime(900 + lvl * 240, t + dur);
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.linearRampToValueAtTime(0.05, t + 0.9);
+            g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.4);
+            fl.connect(g).connect(master);
+            ch.forEach((f) =>
+              [-7, 7].forEach((dt) => {
+                const o = ac.createOscillator();
+                o.type = "sawtooth";
+                o.frequency.value = f;
+                o.detune.value = dt;
+                o.connect(fl);
+                o.start(t);
+                o.stop(t + dur + 0.5);
+              }),
+            );
+          }
+          function schedule() {
+            if (!ac || ac.state !== "running") return;
+            while (nextT < ac.currentTime + 0.12) {
+              const s = stepN % 16,
+                bar = Math.floor(stepN / 16),
+                lvl = Math.max(0, idx),
+                last = idx === SCENES.length - 1;
+              if (s === 0) padAt(nextT, CH[bar % 4], 2, lvl);
+              if (s % 4 === 0 && lvl >= 1) kickAt(nextT);
+              if (s % 4 === 2 && lvl >= 1 && !last) bassAt(nextT, RT[bar % 4] * (s === 10 ? 2 : 1), lvl);
+              if (s % 4 === 2 && lvl >= 2 && !last) noiseAt(nextT, "highpass", 7500, 0.7, 0.22, 0.05);
+              if (s % 2 === 1 && lvl >= 5 && !last) noiseAt(nextT, "highpass", 9000, 0.7, 0.07, 0.03);
+              if ((s === 4 || s === 12) && lvl >= 3 && !last)
+                noiseAt(nextT, "bandpass", 1800, 0.9, 0.55, 0.17);
+              nextT += 0.125;
+              stepN++;
+            }
+          }
+
+          function start(withSound) {
+            muted = !withSound;
+            try {
+              initAudio();
+            } catch (e) {
+              ac = null;
+            }
+            $("snd").innerHTML = muted ? IC.off : IC.on;
+            $("snd").setAttribute("aria-label", muted ? "Turn sound on" : "Mute sound");
+            $("pause").innerHTML = IC.pause;
+            document.body.classList.add("on");
+            playing = true;
+            const begin = () => (forms.year ? go(0) : setTimeout(begin, 60));
+            begin();
+          }
+          $("play").addEventListener("click", () => start(true));
+          $("mute").addEventListener("click", () => start(false));
+          $("next").addEventListener("click", (e) => step(1, e.clientX, e.clientY));
+          $("prev").addEventListener("click", (e) => step(-1, e.clientX, e.clientY));
+          $("pause").addEventListener("click", () => setPause(!paused));
+          $("snd").addEventListener("click", () => {
+            muted = !muted;
+            if (spk) spk.gain.setTargetAtTime(muted ? 0 : 1, ac.currentTime, 0.05);
+            $("snd").innerHTML = muted ? IC.off : IC.on;
+            $("snd").setAttribute("aria-label", muted ? "Turn sound on" : "Mute sound");
+          });
+          $("copybtn").addEventListener("click", async () => {
+            const txt =
+              "My 2026 on HackerOne: " +
+              D.reports +
+              " reports, " +
+              D.valid +
+              " landed, " +
+              D.crit +
+              " critical, " +
+              D.paid +
+              " paid, top " +
+              D.pct +
+              " by signal. Weapon of choice: " +
+              D.weak +
+              ".";
+            try {
+              await navigator.clipboard.writeText(txt);
+              $("copybtn").textContent = "Copied";
+            } catch (e) {
+              $("copybtn").textContent = "Copy blocked";
+            }
+            setTimeout(() => {
+              $("copybtn").textContent = "Copy recap";
+            }, 1800);
+          });
+          segs.forEach((b) =>
+            b.addEventListener("click", (e) => {
+              e.stopPropagation();
+              jump(+b.dataset.i, e.clientX, e.clientY + 40);
+            }),
+          );
+          addEventListener("keydown", (e) => {
+            if (!playing || rec || !$("sheet").hidden) return;
+            if (e.key === "ArrowRight") {
+              e.preventDefault();
+              step(1);
+            } else if (e.key === "ArrowLeft") {
+              e.preventDefault();
+              step(-1);
+            } else if (e.key === " " && !e.target.closest("button")) {
+              e.preventDefault();
+              setPause(!paused);
+            } else if (e.key === "m" || e.key === "M") $("snd").click();
+          });
+          document.addEventListener("visibilitychange", () => {
+            if (!ac) return;
+            if (document.hidden) ac.suspend();
+            else if (!paused) ac.resume();
+          });
+
+          let down = null,
+            holdT = 0,
+            held = false;
+          addEventListener("pointerdown", (e) => {
+            if (!playing || rec || e.target.closest("button,#stats,#sheet")) return;
+            down = { x: e.clientX, y: e.clientY };
+            held = false;
+            holdT = setTimeout(() => {
+              held = true;
+              document.body.classList.add("held");
+              setPause(true);
+            }, 260);
+          });
+          const release = (e) => {
+            if (!down) return;
+            clearTimeout(holdT);
+            const dx = e.clientX - down.x,
+              dy = e.clientY - down.y;
+            if (held) {
+              document.body.classList.remove("held");
+              setPause(false);
+            } else if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy))
+              step(dx < 0 ? 1 : -1, e.clientX, e.clientY);
+            else if (Math.hypot(dx, dy) < 12 && !(idx >= 0 && SCENES[idx].last))
+              step(e.clientX < innerWidth * 0.3 ? -1 : 1, e.clientX, e.clientY);
+            down = null;
+          };
+          addEventListener("pointerup", release);
+          addEventListener("pointercancel", () => {
+            clearTimeout(holdT);
+            if (held) {
+              document.body.classList.remove("held");
+              setPause(false);
+            }
+            down = null;
+          });
+
+          const mouse = { x: 0, y: 0 };
+          addEventListener("pointermove", (e) => {
+            if (coarse) return;
+            mouse.x = e.clientX / innerWidth - 0.5;
+            mouse.y = e.clientY / innerHeight - 0.5;
+          });
+
+          const lay = { x: 0, y: 0, s: 1 },
+            want = { x: 0, y: 0, s: 1 };
+          function layout(f) {
+            const hh = DIST * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)),
+              hw = hh * cam.aspect,
+              wide = cam.aspect >= 1.05,
+              short = !rec && innerHeight < 520;
+            let cx, cy, ax, ay;
+            if (wide) {
+              cx = hw * 0.34;
+              cy = hh * 0.12;
+              ax = hw * 0.5;
+              ay = hh * (short ? 0.64 : 0.68);
+            } else {
+              cx = 0;
+              cy = hh * 0.4;
+              ax = hw * 0.9;
+              ay = hh * 0.46;
+            }
+            want.x = cx;
+            want.y = cy;
+            want.s = Math.min(ax / f.w, ay / f.h, 1.3);
+          }
+          function resize() {
+            if (rec) return;
+            const w = innerWidth,
+              h = innerHeight;
+            renderer.setSize(w, h, false);
+            cam.aspect = w / h;
+            cam.updateProjectionMatrix();
+            layout(cur);
+            lay.x = want.x;
+            lay.y = want.y;
+            lay.s = want.s;
+          }
+          addEventListener("resize", resize);
+          if (window.visualViewport) visualViewport.addEventListener("resize", resize);
+          resize();
+
+          let dlNS = null;
+          if (window.claude?.use)
+            window.claude
+              .use("downloads")
+              .then((d) => {
+                dlNS = d;
+              })
+              .catch(() => {});
+          const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+          const outE = (x) => 1 - Math.pow(1 - x, 3);
+          function lines(g, str, maxW) {
+            const out = [];
+            let ln = "";
+            str.split(" ").forEach((w) => {
+              const t = ln ? ln + " " + w : w;
+              if (g.measureText(t).width > maxW && ln) {
+                out.push(ln);
+                ln = w;
+              } else ln = t;
+            });
+            if (ln) out.push(ln);
+            return out;
+          }
+          function recFrame(n) {
+            const { g, w, h, vert, cap } = rec,
+              s = SCENES[idx],
+              diag = Math.hypot(w, h);
+            const p = ease(Math.min((performance.now() / 1000 - rec.wAt) / 1.05, 1));
+            g.globalAlpha = 1;
+            g.fillStyle = rec.wFrom;
+            g.fillRect(0, 0, w, h);
+            g.fillStyle = rec.wTo;
+            g.beginPath();
+            g.arc(
+              vert ? w * 0.5 : w * 0.62,
+              vert ? h * 0.3 : h * 0.45,
+              Math.max(0.1, p * diag * 1.02),
+              0,
+              6.2832,
+            );
+            g.fill();
+            g.drawImage(canvas, 0, 0, w, h);
+            const pad = vert ? 80 : 110,
+              maxW = vert ? w - pad * 2 : w * 0.56;
+            g.fillStyle = s.ink;
+            g.textBaseline = "alphabetic";
+            g.globalAlpha = 0.78;
+            g.font = "500 " + (vert ? 30 : 26) + 'px "Familjen Grotesk", sans-serif';
+            g.fillText("HackerOne Wrapped 2026", pad, pad);
+            g.textAlign = "right";
+            g.fillText("@" + D.handle, w - pad, pad);
+            g.textAlign = "left";
+            if (!cap) return;
+            const a = outE(Math.max(0, Math.min((n - sceneAt - 0.28) / 0.9, 1))),
+              dy = (1 - a) * 46;
+            g.globalAlpha = a;
+            let base = h - (vert ? 230 : 150);
+            if (s.last) {
+              const cols = vert ? 2 : 4,
+                cw = (maxW - (cols - 1) * 36) / cols,
+                rows = Math.ceil(STATS.length / cols),
+                rh = vert ? 150 : 130;
+              const top = base - rows * rh + 40;
+              STATS.forEach(([v, l], i) => {
+                const x = pad + (i % cols) * (cw + 36),
+                  y = top + Math.floor(i / cols) * rh + dy;
+                g.fillRect(x, y, cw, 2);
+                g.font = (vert ? 76 : 64) + 'px "Instrument Serif", serif';
+                g.fillText(String(v), x, y + (vert ? 80 : 70));
+                g.font = (vert ? 30 : 24) + 'px "Familjen Grotesk", sans-serif';
+                g.fillText(l, x, y + (vert ? 120 : 104));
+              });
+              base = top - 50;
+            }
+            const hs = vert ? 118 : 128;
+            g.font = hs + 'px "Instrument Serif", serif';
+            const hl = lines(g, s.head, maxW);
+            hl.forEach((l, i) => g.fillText(l, pad, base - (hl.length - 1 - i) * hs * 0.96 + dy));
+            g.font = (vert ? 40 : 32) + 'px "Familjen Grotesk", sans-serif';
+            g.fillText(s.kick, pad, base - (hl.length - 1) * hs * 0.96 - hs * 0.95 + dy);
+            const total = (SCENES.length - 1) * LEN + 5,
+              done = idx * LEN + (n - sceneAt);
+            $("meter").firstChild.style.transform = "scaleX(" + Math.min(done / total, 1) + ")";
+            $("wtxt").textContent = Math.round(Math.min(done / total, 1) * 100) + "%  ·  keep this tab open";
+          }
+          function startRec() {
+            const vert = $("fmtv").checked,
+              cap = $("caps").checked,
+              w = vert ? 1080 : 1920,
+              h = vert ? 1920 : 1080;
+            if (!ac || typeof MediaRecorder === "undefined") {
+              $("pick").querySelector("p").textContent =
+                "This browser cannot record video. Try Chrome, Edge or Safari on a computer.";
+              return;
+            }
+            const cv = document.createElement("canvas");
+            cv.width = w;
+            cv.height = h;
+            const stream = cv.captureStream(30);
+            if (recDest) recDest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+            const mime =
+              [
+                "video/mp4;codecs=avc1.640028,mp4a.40.2",
+                "video/mp4",
+                "video/webm;codecs=vp9,opus",
+                "video/webm",
+              ].find((m) => MediaRecorder.isTypeSupported(m)) || "";
+            let mr;
+            try {
+              mr = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 14e6 } : {});
+            } catch (e) {
+              $("pick").querySelector("p").textContent = "Recording failed to start in this browser.";
+              return;
+            }
+            const chunks = [];
+            mr.ondataavailable = (e) => {
+              if (e.data.size) chunks.push(e.data);
+            };
+            mr.onstop = () => {
+              if (!rec.cancel) finish(new Blob(chunks, { type: mr.mimeType || mime || "video/webm" }));
+              rec = null;
+            };
+            rec = {
+              cv,
+              g: cv.getContext("2d"),
+              w,
+              h,
+              vert,
+              cap,
+              mr,
+              wFrom: "#14110F",
+              wTo: "#14110F",
+              wAt: 0,
+            };
+            $("pick").hidden = true;
+            $("working").hidden = false;
+            $("pv").replaceChildren(cv);
+            document.body.classList.add("rec");
+            if (paused) setPause(false);
+            queued = null;
+            renderer.setPixelRatio(1);
+            renderer.setSize(w, h, false);
+            U.uPR.value = 1;
+            cam.aspect = w / h;
+            cam.updateProjectionMatrix();
+            layout(cur);
+            lay.x = want.x;
+            lay.y = want.y;
+            lay.s = want.s;
+            if (ac.state !== "running") ac.resume();
+            mr.start(500);
+            go(0);
+          }
+          function stopRec(cancel) {
+            if (!rec) return;
+            rec.stopping = true;
+            rec.cancel = cancel;
+            try {
+              rec.mr.stop();
+            } catch (e) {}
+            document.body.classList.remove("rec");
+            renderer.setPixelRatio(Math.min(devicePixelRatio, coarse ? 1.75 : 2));
+            U.uPR.value = renderer.getPixelRatio();
+            const r = rec;
+            rec = null;
+            resize();
+            rec = r;
+            $("working").hidden = true;
+            if (cancel) {
+              $("sheet").hidden = true;
+              $("pick").hidden = false;
+            }
+          }
+          let outBlob = null,
+            outName = "";
+          function finish(blob) {
+            outBlob = blob;
+            outName = "hackerone-wrapped-2026-" + D.handle + (blob.type.includes("mp4") ? ".mp4" : ".webm");
+            const v = document.createElement("video");
+            v.src = URL.createObjectURL(blob);
+            v.autoplay = true;
+            v.muted = true;
+            v.loop = true;
+            v.playsInline = true;
+            v.controls = true;
+            $("pv2").replaceChildren(v);
+            $("pv2").style.cssText =
+              "display:flex;justify-content:center;background:rgba(0,0,0,.25);border-radius:14px;overflow:hidden";
+            v.style.cssText = "display:block;max-width:100%;max-height:min(58vh,520px)";
+            $("dtxt").textContent =
+              (blob.size / 1048576).toFixed(1) +
+              " MB  ·  " +
+              (blob.type.includes("mp4") ? "MP4" : "WebM") +
+              (dlNS ? "" : "  ·  Downloading isn’t available in this view, open it on claude.ai to save.");
+            $("dl").hidden = !dlNS;
+            $("done").hidden = false;
+            $("sheet").hidden = false;
+            v.play().catch(() => {});
+          }
+          $("savebtn").addEventListener("click", () => {
+            $("sheet").hidden = false;
+            $("pick").hidden = false;
+            $("done").hidden = true;
+            $("working").hidden = true;
+          });
+          $("cancel1").addEventListener("click", () => {
+            $("sheet").hidden = true;
+          });
+          $("render").addEventListener("click", startRec);
+          $("cancel2").addEventListener("click", () => stopRec(true));
+          $("close").addEventListener("click", () => {
+            $("sheet").hidden = true;
+            $("done").hidden = true;
+            $("pv2").replaceChildren();
+          });
+          $("dl").addEventListener("click", async () => {
+            if (!dlNS || !outBlob) return;
+            try {
+              await dlNS.save({ filename: outName, data: outBlob });
+              $("dl").textContent = "Saved";
+            } catch (e) {
+              $("dl").textContent = e && e.code === "declined" ? "Download" : "Try again";
+              if (e && e.code === "host_unavailable")
+                $("dtxt").textContent =
+                  "This app can’t save files. Open the artifact in a browser to download.";
+            }
+            setTimeout(() => {
+              $("dl").textContent = "Download";
+            }, 2200);
+          });
+
+          const clock = new THREE.Clock();
+          let spinA = 0;
+          function frame() {
+            const dt = Math.min(clock.getDelta(), 0.05),
+              t = clock.elapsedTime,
+              n = now(),
+              calm = reduce.matches;
+            schedule();
+            if (queued && n >= queued.at) {
+              const q = queued;
+              queued = null;
+              go(q.i, q.x, q.y);
+            }
+            if (playing && !paused && idx >= 0 && !SCENES[idx].last && n - sceneAt >= LEN && !queued)
+              go(idx + 1);
+            if (rec && !rec.stopping && SCENES[idx].last && n - sceneAt >= 5) stopRec(false);
+            const s = idx >= 0 ? SCENES[idx] : { rx: 0, spin: 0.1 };
+            if (idx >= 0) {
+              fills[idx].style.transform = "scaleX(" + (s.last ? 1 : Math.min((n - sceneAt) / LEN, 1)) + ")";
+              U.uMix.value = calm ? 1 : Math.min((n - sceneAt) / MORPH, 1);
+            }
+            let beat = 0;
+            for (let k = kicks.length - 1; k >= 0; k--)
+              if (kicks[k] <= n) {
+                beat = Math.exp(-(n - kicks[k]) * 7);
+                if (k > 32) kicks.splice(0, k - 8);
+                break;
+              }
+            U.uBeat.value = calm || (muted && !rec) || paused ? 0 : beat;
+            U.uTime.value = t;
+            U.uCalm.value = calm ? 1 : 0;
+            const k = 1 - Math.pow(0.02, dt),
+              k2 = 1 - Math.pow(0.08, dt);
+            U.uInk.value.lerp(inkTo, k);
+            U.uAc.value.lerp(acTo, k);
+            layout(cur);
+            lay.x += (want.x - lay.x) * k2;
+            lay.y += (want.y - lay.y) * k2;
+            lay.s += (want.s - lay.s) * k2;
+            anchor.position.set(lay.x, lay.y, 0);
+            anchor.scale.setScalar(lay.s);
+            U.uScale.value = lay.s;
+            if (!calm && !paused) spinA += dt * (typeof s.spin === "number" ? s.spin : 0);
+            const ry =
+              s.spin === "sway"
+                ? calm
+                  ? -0.35
+                  : -0.35 + Math.sin(t * 0.25) * 0.4
+                : typeof s.spin === "number" && s.spin
+                  ? spinA
+                  : 0;
+            pivot.rotation.x += (s.rx - pivot.rotation.x) * k2;
+            if (s.spin === 0) spinA += (Math.round(spinA / 6.2832) * 6.2832 - spinA) * k2;
+            pivot.rotation.y += ((s.spin === 0 ? spinA : ry) - pivot.rotation.y) * k2;
+            cam.position.set(
+              calm ? 0 : mouse.x * 0.8 + Math.sin(t * 0.2) * 0.25,
+              calm ? 0 : -mouse.y * 0.5 + Math.cos(t * 0.17) * 0.15,
+              DIST,
+            );
+            cam.lookAt(0, 0, 0);
+            renderer.render(scene, cam);
+            if (rec && !rec.stopping) recFrame(n);
+            requestAnimationFrame(frame);
+          }
+          frame();
+        }
+      }
+    </script>
+    <script type="module">
+      const h = self.claude?.hot,
+        $ = (i) => document.getElementById(i),
+        v = (e) => (/checkbox|radio/.test(e.type) ? e.checked : e.value),
+        was = {},
+        t = {},
+        L = new Promise((r) => addEventListener("DOMContentLoaded", r)).then(() =>
+          document.querySelectorAll("input,textarea,select").forEach((e) => {
+            if (
+              /^[cr]|-o/.test(e.type) ||
+              !/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(
+                [
+                  "",
+                  e.type,
+                  e.id,
+                  e.name,
+                  e.autocomplete,
+                  e.ariaLabel,
+                  e.placeholder,
+                  e.labels?.[0]?.textContent,
+                  "",
+                ]
+                  .join()
+                  .replace(/[A-Z]+/g, (c) => " " + c),
+              )
+            )
+              was[e.id] = v(e);
+          }),
+        );
+      let n = 0;
+      for (const x of ["keydown", "pointerdown"]) addEventListener(x, (e) => e.isTrusted && (n = 0), true);
+      addEventListener(
+        "input",
+        (e) => {
+          t[e.target.id] = 1;
+          h?.snapshot(() => ({
+            _: Object.keys(t)
+              .filter((i) => i in was && $(i))
+              .map((i) => [i, was[i], v($(i))]),
+            n: n + 1,
+          }));
+        },
+        true,
+      );
+      h?.ready(async (d) => {
+        await L;
+        if ((n = d.n | 0) < 9)
+          d._?.forEach(([i, a, b]) => {
+            const e = $(i),
+              c = e && v(e);
+            if (e && was[i] === a && c !== b)
+              if (b === !!b) e.click();
+              else if (((e.value = b), e.value !== b)) e.value = c;
+              else for (const x of ["input", "change"]) e.dispatchEvent(new Event(x, { bubbles: true }));
+          });
+      });
+    </script>
+  </body>
+</html>
