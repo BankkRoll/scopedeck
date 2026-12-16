@@ -18,11 +18,12 @@ earnings, and search Hacktivity, all from one window.
   Each program page opens on its policy and has tabs for scope (with added dates and CIA
   requirements), exclusions, weaknesses, your reports there, its disclosed Hacktivity, and private,
   local-only notes.
-- **Composer.** A guided flow from target to submission: a step rail that shows what is left, a
-  draft quality score with concrete hints, a CVSS 3.1 calculator that sets the severity and
-  records the vector, and per-weakness starter templates. Write in a split Markdown editor with
-  live preview, tick off the program's exclusions, and review the exact JSON payload before
-  submitting. Drafts autosave locally.
+- **Composer.** The same steps, labels and required fields as the report form on hackerone.com:
+  asset, template, weakness, severity, then title, description and impact, with the website's
+  "attention required" prompts. A step rail shows what is left, a draft quality score gives
+  concrete hints, and an inline CVSS 3.1 calculator sets the severity and records the vector.
+  Write in Markdown with a preview tab, tick off the program's exclusions, and review the exact
+  JSON payload before submitting. Drafts autosave locally.
 - **Report assistant (optional, off by default).** Draft a report from rough notes, get title
   ideas, tighten or restructure a section, and check the draft against the program policy. Bring
   your own Anthropic or OpenAI key, or run a local model through Ollama. Hosted providers must be
@@ -39,6 +40,11 @@ earnings, and search Hacktivity, all from one window.
   saved searches and infinite scroll.
 - **Earnings.** Balance, year to date against last year, average and largest bounty, monthly
   totals, breakdowns by program and type, and CSV export.
+- **Wrapped.** Your year on HackerOne as a one-minute film: reports, busiest months and hours,
+  severity, favourite weakness, bounties and standing, drawn in particles and cut to a generated
+  soundtrack. It renders on your machine from the local cache, and the video and recap you can
+  save contain only totals unless you choose to add program names.
+  [How it works](docs/wrapped.md).
 - **One toolbar everywhere.** Every page has search, sort, a filter sheet with live result
   counts, removable filter chips, and a card or list layout. Your choices are remembered per page.
 - **Keyboard first.** <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd> palette, `g`-sequences for
@@ -72,6 +78,10 @@ is implemented and what is linked out.
 | Hacktivity                                     | Earnings                                   |
 | ---------------------------------------------- | ------------------------------------------ |
 | ![Hacktivity](docs/screenshots/hacktivity.png) | ![Earnings](docs/screenshots/earnings.png) |
+
+| Wrapped                                  | Earnings, light theme                                  |
+| ---------------------------------------- | ------------------------------------------------------ |
+| ![Wrapped](docs/screenshots/wrapped.png) | ![Earnings light](docs/screenshots/earnings-light.png) |
 
 Screenshots use the public program list and made-up demo data, so they show no real account's
 reports or earnings.
