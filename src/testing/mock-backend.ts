@@ -452,6 +452,12 @@ function handle(state: MockState, command: string, payload: InvokeArgs | undefin
       else state.notes.delete(text(payload, "handle"));
       return note;
     }
+    case "window_set_fullscreen":
+      return null;
+    case "save_video_file":
+      if (!(payload instanceof Uint8Array) || payload.byteLength === 0)
+        throw { kind: "invalid", message: "the video is empty" };
+      return true;
     case "plugin:event|listen":
       return 1;
     case "plugin:event|unlisten":

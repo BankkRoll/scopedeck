@@ -1,0 +1,736 @@
+/*
+ * The Wrapped film's own visual language, ported from docs/wrapped/reference-film.html.
+ * Scoped under .wf so none of it leaks into the app shell. Colours come from the current scene
+ * through --wf-bg and --wf-ink.
+ */
+
+.wf {
+  --wf-bg: #14110f;
+  --wf-ink: #f4efe6;
+  --wf-pad: clamp(16px, 4.2vw, 60px);
+  --wf-sl: env(safe-area-inset-left, 0px);
+  --wf-sr: env(safe-area-inset-right, 0px);
+  --wf-st: env(safe-area-inset-top, 0px);
+  --wf-sb: env(safe-area-inset-bottom, 0px);
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background: var(--wf-bg);
+  color: var(--wf-ink);
+  color-scheme: dark;
+  font:
+    16px/1.5 "Familjen Grotesk",
+    system-ui,
+    sans-serif;
+  font-feature-settings: normal;
+  transition: color 0.8s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wf *,
+.wf *::before,
+.wf *::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.wf button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.wf :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.wf-serif {
+  font-family: "Instrument Serif", serif;
+  font-weight: 400;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Backdrop                                                                    */
+/* -------------------------------------------------------------------------- */
+
+.wf-field,
+.wf-wipe,
+.wf-stage {
+  position: absolute;
+  inset: 0;
+}
+
+.wf-wipe {
+  clip-path: circle(0 at 50% 50%);
+}
+
+.wf-stage {
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+
+.wf[data-rec] .wf-stage {
+  opacity: 0;
+}
+
+.wf-grain {
+  position: absolute;
+  inset: -50%;
+  pointer-events: none;
+  opacity: 0.13;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: wf-grain 1s steps(6) infinite;
+}
+
+@keyframes wf-grain {
+  0% {
+    transform: translate(0, 0);
+  }
+  33% {
+    transform: translate(-4%, 3%);
+  }
+  66% {
+    transform: translate(3%, -5%);
+  }
+  100% {
+    transform: translate(-2%, 2%);
+  }
+}
+
+.wf-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(130% 100% at 60% 40%, transparent 55%, rgba(0, 0, 0, 0.26));
+}
+
+/* -------------------------------------------------------------------------- */
+/* Buttons                                                                     */
+/* -------------------------------------------------------------------------- */
+
+.wf-btn {
+  height: 48px;
+  min-width: 48px;
+  padding: 0 20px;
+  border-radius: 999px;
+  border: 1.5px solid currentColor;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-weight: 500;
+  font-size: 16px;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    opacity 0.2s;
+}
+
+.wf-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.wf-btn-icon {
+  padding: 0;
+  width: 48px;
+}
+
+/* Doubled class: beats the inherited colour that .wf button sets. */
+.wf-btn.wf-btn-solid {
+  background: var(--wf-ink);
+  color: var(--wf-bg);
+  border-color: var(--wf-ink);
+}
+
+.wf-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Top bar                                                                     */
+/* -------------------------------------------------------------------------- */
+
+.wf-top {
+  position: absolute;
+  z-index: 4;
+  top: calc(var(--wf-st) + clamp(8px, 1.8vw, 20px));
+  left: calc(var(--wf-sl) + var(--wf-pad));
+  right: calc(var(--wf-sr) + var(--wf-pad));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: opacity 0.6s;
+}
+
+.wf-bars {
+  display: flex;
+  gap: 5px;
+}
+
+.wf-bars button {
+  flex: 1;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  display: flex;
+  align-items: center;
+}
+
+.wf-bars i {
+  display: block;
+  width: 100%;
+  height: 3px;
+  border-radius: 3px;
+  background: currentColor;
+  opacity: 0.2;
+  position: relative;
+  overflow: hidden;
+  transition:
+    opacity 0.4s,
+    height 0.3s;
+}
+
+.wf-bars b {
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  transform-origin: left;
+  transform: scaleX(0);
+}
+
+.wf-bars button[aria-current="step"] i {
+  opacity: 0.38;
+  height: 4px;
+}
+
+.wf-bars button:hover i {
+  opacity: 0.5;
+}
+
+.wf-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.wf-meta span:first-child {
+  font-weight: 600;
+}
+
+.wf-meta span:last-child {
+  opacity: 0.7;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Copy                                                                        */
+/* -------------------------------------------------------------------------- */
+
+.wf-copy {
+  position: absolute;
+  z-index: 3;
+  left: calc(var(--wf-sl) + var(--wf-pad));
+  right: calc(var(--wf-sr) + var(--wf-pad));
+  bottom: calc(var(--wf-sb) + clamp(84px, 12vh, 124px));
+  max-width: min(980px, 60vw);
+  pointer-events: none;
+}
+
+.wf-kick {
+  font-size: clamp(15px, 1.4vw, 20px);
+  margin: 0 0 0.5em;
+  opacity: 0.88;
+}
+
+.wf-head {
+  font-family: "Instrument Serif", serif;
+  font-weight: 400;
+  font-size: clamp(38px, min(7.2vw, 12vh), 132px);
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  margin: 0;
+  text-wrap: balance;
+}
+
+.wf-word {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding-bottom: 0.1em;
+  margin-bottom: -0.1em;
+}
+
+.wf-word > span {
+  display: inline-block;
+  transform: translateY(108%);
+  transition: transform 0.95s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.wf-copy[data-show] .wf-word > span {
+  transform: none;
+}
+
+.wf-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(12px, 2vw, 28px);
+  margin: clamp(16px, 3vh, 32px) 0 0;
+  padding: 0;
+  pointer-events: auto;
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity 0.8s 0.5s,
+    transform 0.8s 0.5s;
+}
+
+.wf-copy[data-show] .wf-stats {
+  opacity: 1;
+  transform: none;
+}
+
+.wf-stats > div {
+  border-top: 1.5px solid currentColor;
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wf-stats dt {
+  order: 2;
+  font-size: 14px;
+  opacity: 0.75;
+}
+
+.wf-stats dd {
+  margin: 0;
+  font-family: "Instrument Serif", serif;
+  font-size: clamp(28px, 3.4vw, 48px);
+  line-height: 1;
+}
+
+.wf-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: clamp(14px, 2.6vh, 24px);
+  pointer-events: auto;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Controls                                                                    */
+/* -------------------------------------------------------------------------- */
+
+.wf-ctl,
+.wf-aux {
+  position: absolute;
+  z-index: 4;
+  bottom: calc(var(--wf-sb) + clamp(18px, 3.6vh, 40px));
+  display: flex;
+  gap: 10px;
+  transition: opacity 0.6s;
+}
+
+.wf-ctl {
+  right: calc(var(--wf-sr) + var(--wf-pad));
+}
+
+.wf-aux {
+  left: calc(var(--wf-sl) + var(--wf-pad));
+}
+
+.wf-aux .wf-btn {
+  border-color: transparent;
+  opacity: 0.8;
+}
+
+.wf-aux .wf-btn:hover {
+  opacity: 1;
+  border-color: currentColor;
+}
+
+.wf[data-held] .wf-top,
+.wf[data-held] .wf-ctl,
+.wf[data-held] .wf-aux {
+  opacity: 0;
+}
+
+.wf[data-rec] .wf-top,
+.wf[data-rec] .wf-ctl,
+.wf[data-rec] .wf-aux,
+.wf[data-rec] .wf-copy {
+  visibility: hidden;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Start card                                                                  */
+/* -------------------------------------------------------------------------- */
+
+.wf-start {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: clamp(16px, 3vh, 28px);
+  padding: calc(var(--wf-st) + var(--wf-pad)) calc(var(--wf-sr) + var(--wf-pad))
+    calc(var(--wf-sb) + var(--wf-pad)) calc(var(--wf-sl) + var(--wf-pad));
+}
+
+.wf-start[data-gone] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wf-start {
+  transition: opacity 0.8s;
+}
+
+.wf-enter {
+  animation: wf-enter 0.6s;
+}
+
+@keyframes wf-enter {
+  from {
+    opacity: 0;
+  }
+}
+
+.wf-start h1 {
+  font-family: "Instrument Serif", serif;
+  font-weight: 400;
+  font-size: clamp(48px, min(9vw, 15vh), 168px);
+  line-height: 0.92;
+  letter-spacing: -0.025em;
+  margin: 0;
+  max-width: 11ch;
+}
+
+.wf-start h1 em {
+  font-style: italic;
+}
+
+.wf-start p {
+  margin: 0;
+  max-width: 46ch;
+  font-size: clamp(15px, 1.4vw, 19px);
+  opacity: 0.85;
+}
+
+.wf-start small {
+  display: block;
+  font-size: 14px;
+  opacity: 0.7;
+}
+
+.wf-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.wf-corner {
+  position: absolute;
+  z-index: 6;
+  top: calc(var(--wf-st) + clamp(12px, 2vw, 24px));
+  right: calc(var(--wf-sr) + var(--wf-pad));
+  display: flex;
+  gap: 8px;
+}
+
+.wf-corner .wf-btn {
+  border-color: transparent;
+  opacity: 0.8;
+}
+
+.wf-corner .wf-btn:hover {
+  opacity: 1;
+  border-color: currentColor;
+}
+
+.wf-years {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wf-years button {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1.5px solid currentColor;
+  background: transparent;
+  font-size: 15px;
+  opacity: 0.6;
+}
+
+.wf-years button[aria-pressed="true"] {
+  opacity: 1;
+  background: var(--wf-ink);
+  color: var(--wf-bg);
+  border-color: var(--wf-ink);
+}
+
+.wf-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  opacity: 0.8;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Export sheet                                                                */
+/* -------------------------------------------------------------------------- */
+
+.wf-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--wf-st) + 16px) calc(var(--wf-sr) + 16px) calc(var(--wf-sb) + 16px)
+    calc(var(--wf-sl) + 16px);
+  background: rgba(10, 9, 8, 0.62);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  touch-action: auto;
+  user-select: text;
+}
+
+.wf-card {
+  background: var(--wf-bg);
+  color: var(--wf-ink);
+  border-radius: 22px;
+  padding: clamp(20px, 3vw, 32px);
+  width: min(560px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+}
+
+.wf-card:focus {
+  outline: none;
+}
+
+.wf-card h2 {
+  font-family: "Instrument Serif", serif;
+  font-weight: 400;
+  font-size: clamp(32px, 4vw, 44px);
+  line-height: 1;
+  margin: 0;
+}
+
+.wf-card p {
+  margin: 0;
+  opacity: 0.82;
+}
+
+.wf-opts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.wf-opts label {
+  position: relative;
+  border: 1.5px solid currentColor;
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 0.2s;
+}
+
+.wf-opts label:has(input:checked) {
+  opacity: 1;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+
+.wf-opts label:has(input:focus-visible) {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.wf-opts input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wf-opts strong {
+  font-size: 17px;
+}
+
+.wf-opts span {
+  font-size: 14px;
+  opacity: 0.8;
+}
+
+.wf-chk {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.wf-chk input {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  accent-color: var(--wf-ink);
+}
+
+.wf-warning {
+  font-size: 14px;
+  border-left: 2px solid currentColor;
+  padding-left: 12px;
+}
+
+.wf-preview {
+  display: flex;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.wf-preview canvas,
+.wf-preview video {
+  display: block;
+  max-width: 100%;
+  max-height: min(52vh, 520px);
+  width: auto;
+  height: auto;
+}
+
+.wf-meter {
+  height: 4px;
+  border-radius: 4px;
+  position: relative;
+  overflow: hidden;
+}
+
+.wf-meter::before,
+.wf-meter b {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+}
+
+.wf-meter::before {
+  opacity: 0.2;
+}
+
+.wf-meter b {
+  transform-origin: left;
+  transform: scaleX(0);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Responsive                                                                  */
+/* -------------------------------------------------------------------------- */
+
+@media (max-aspect-ratio: 21/20) {
+  .wf-copy {
+    max-width: none;
+    bottom: calc(var(--wf-sb) + 92px);
+  }
+  .wf-head {
+    font-size: clamp(36px, 10.6vw, 96px);
+  }
+  .wf-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wf-prev {
+    display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .wf-btn {
+    padding: 0 16px;
+  }
+  .wf-ctl {
+    gap: 8px;
+  }
+}
+
+@media (max-height: 520px) and (min-aspect-ratio: 21/20) {
+  .wf-copy {
+    bottom: calc(var(--wf-sb) + 70px);
+    max-width: 58vw;
+  }
+  .wf-head {
+    font-size: clamp(28px, 11vh, 64px);
+  }
+  .wf-kick {
+    font-size: 14px;
+  }
+  .wf-stats {
+    margin-top: 10px;
+  }
+  .wf-stats dd {
+    font-size: 26px;
+  }
+  .wf-ctl,
+  .wf-aux {
+    bottom: calc(var(--wf-sb) + 12px);
+  }
+  .wf-btn {
+    height: 44px;
+    min-width: 44px;
+  }
+  .wf-btn-icon {
+    width: 44px;
+  }
+  .wf-meta {
+    display: none;
+  }
+  .wf-start h1 {
+    font-size: clamp(36px, 13vh, 72px);
+  }
+  .wf-start small {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wf,
+  .wf *,
+  .wf *::before,
+  .wf *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
