@@ -8,6 +8,7 @@ export default tseslint.config(
   {
     ignores: [
       "dist",
+      "site/dist",
       "coverage",
       "playwright-report",
       "test-results",
@@ -61,7 +62,7 @@ export default tseslint.config(
     rules: { "react-hooks/rules-of-hooks": "off" },
   },
   {
-    files: ["*.config.{js,ts}"],
+    files: ["*.config.{js,ts}", "site/*.config.ts", "site/scripts/**/*.mjs"],
     languageOptions: { globals: globals.node },
   },
 );

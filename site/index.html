@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Scopedeck, a desktop client for the HackerOne Hacker API</title>
+    <meta
+      name="description"
+      content="Scopedeck is a free, open-source desktop app for HackerOne hackers. Browse programs and scope offline, write reports with a CVSS calculator, and track your inbox and earnings. Windows, macOS and Linux."
+    />
+    <meta name="theme-color" content="#14110f" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="canonical" href="https://bankkroll.github.io/scopedeck/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Scopedeck, a desktop client for the HackerOne Hacker API" />
+    <meta
+      property="og:description"
+      content="Browse programs and scope offline, write reports with a CVSS calculator, and track your inbox and earnings. Open source, for Windows, macOS and Linux."
+    />
+    <meta property="og:url" content="https://bankkroll.github.io/scopedeck/" />
+    <meta property="og:image" content="https://bankkroll.github.io/scopedeck/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="nav">
+      <div class="wrap nav-inner">
+        <a class="brand" href="#top" aria-label="Scopedeck home">
+          <img src="/favicon.svg" alt="" width="28" height="28" />
+          <span>Scopedeck</span>
+        </a>
+        <nav id="site-menu" class="nav-links" aria-label="Main">
+          <a href="#programs">Programs</a>
+          <a href="#composer">Composer</a>
+          <a href="#reports">Reports</a>
+          <a href="#security">Security</a>
+          <a href="#source">Source</a>
+          <a class="nav-menu-only" href="https://github.com/BankkRoll/scopedeck/releases/latest">Download</a>
+        </nav>
+        <a class="btn btn--small nav-download" href="https://github.com/BankkRoll/scopedeck/releases/latest"
+          >Download</a
+        >
+        <button
+          class="menu-toggle"
+          type="button"
+          data-menu-toggle
+          aria-controls="site-menu"
+          aria-expanded="false"
+          aria-label="Open menu"
+        >
+          <span aria-hidden="true"></span>
+        </button>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero" id="top" aria-labelledby="hero-title">
+        <div class="film" id="film"></div>
+        <div class="wrap hero-inner">
+          <div class="hero-text" data-enter>
+            <h1 id="hero-title">A desktop client for the HackerOne Hacker API</h1>
+            <p class="hero-lead">
+              Browse programs and scope offline, write reports in a real editor, and track your inbox and
+              earnings from one window. Your API token stays in the operating system's keychain.
+            </p>
+            <div class="actions" data-downloads>
+              <a
+                class="btn btn--solid"
+                data-platform="windows"
+                href="https://github.com/BankkRoll/scopedeck/releases/latest"
+                >Download for Windows</a
+              >
+              <a
+                class="btn"
+                data-platform="macos"
+                href="https://github.com/BankkRoll/scopedeck/releases/latest"
+                >Download for macOS</a
+              >
+              <a
+                class="btn"
+                data-platform="linux"
+                href="https://github.com/BankkRoll/scopedeck/releases/latest"
+                >Download for Linux</a
+              >
+            </div>
+            <p class="hero-fact">Free and open source under the MIT license. Signed releases.</p>
+          </div>
+          <div class="hero-film-meta" data-enter>
+            <p>
+              <strong>Sample data.</strong> This is Scopedeck Wrapped, the app's year-in-review film, playing
+              a made-up 2026.
+            </p>
+            <button class="btn btn--small" type="button" data-play-film>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M7 5v14l12-7z" />
+              </svg>
+              Play fullscreen
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section--cream" id="programs" aria-labelledby="programs-title">
+        <div class="wrap split">
+          <div class="split-text">
+            <h2 id="programs-title">Every program and asset, searchable offline</h2>
+            <p class="lead">
+              Search across every program you can access, even without a connection. Scope that changed since
+              your last sync gets a badge.
+            </p>
+            <ul class="facts">
+              <li>
+                Export scope as hosts, wildcards, URLs, CIDR ranges, a Burp Suite scope file or a Nuclei
+                target list.
+              </li>
+              <li>Each program opens on its policy, with tabs for scope, exclusions and weaknesses.</li>
+              <li>Ctrl+K or ⌘K opens the command palette, and J and K move through every table.</li>
+            </ul>
+          </div>
+          <a class="shot shot--main" href="screens/programs-2720.webp">
+            <img
+              src="/screens/programs-1360.webp"
+              srcset="/screens/programs-1360.webp 1360w, /screens/programs-2720.webp 2720w"
+              sizes="(min-width: 1024px) 62vw, 100vw"
+              width="1360"
+              height="860"
+              loading="lazy"
+              decoding="async"
+              alt="Scopedeck's Programs page: a grid of program cards with bounty and status badges, a search field, sorting and filters."
+            />
+          </a>
+        </div>
+      </section>
+
+      <section class="section section--blue" id="composer" aria-labelledby="composer-title">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 id="composer-title">A report composer with a CVSS 3.1 calculator</h2>
+            <p class="lead">
+              A step rail shows what is left, a quality score gives concrete hints, and the review screen
+              shows the exact JSON before anything is sent. Drafts save locally as you type.
+            </p>
+          </div>
+          <div class="pair">
+            <a class="shot" href="screens/composer-2720.webp">
+              <img
+                src="/screens/composer-1360.webp"
+                srcset="/screens/composer-1360.webp 1360w, /screens/composer-2720.webp 2720w"
+                sizes="(min-width: 768px) 46vw, 100vw"
+                width="1360"
+                height="860"
+                loading="lazy"
+                decoding="async"
+                alt="The report composer: a step rail on the left, a split Markdown editor with live preview, and a draft quality score."
+              />
+            </a>
+            <a class="shot" href="screens/composer-cvss-2720.webp">
+              <img
+                src="/screens/composer-cvss-1360.webp"
+                srcset="/screens/composer-cvss-1360.webp 1360w, /screens/composer-cvss-2720.webp 2720w"
+                sizes="(min-width: 768px) 46vw, 100vw"
+                width="1360"
+                height="860"
+                loading="lazy"
+                decoding="async"
+                alt="The CVSS 3.1 calculator in the composer, with each metric as a row of choices and the resulting score and vector."
+              />
+            </a>
+          </div>
+          <p class="aside">
+            The report assistant is optional and off until you turn it on. Use your own Anthropic or OpenAI
+            key, or a local model through Ollama.
+          </p>
+        </div>
+      </section>
+
+      <section class="section section--yellow" id="reports" aria-labelledby="reports-title">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 id="reports-title">Your reports as cards, a list or a board</h2>
+            <p class="lead">
+              Filter to the reports waiting on you, read the full activity timeline with response and triage
+              times, and get a desktop notification when something changes.
+            </p>
+          </div>
+          <div class="pair">
+            <a class="shot" href="screens/reports-board-2720.webp">
+              <img
+                src="/screens/reports-board-1360.webp"
+                srcset="/screens/reports-board-1360.webp 1360w, /screens/reports-board-2720.webp 2720w"
+                sizes="(min-width: 768px) 46vw, 100vw"
+                width="1360"
+                height="860"
+                loading="lazy"
+                decoding="async"
+                alt="The reports board, with one column per report state."
+              />
+            </a>
+            <a class="shot" href="screens/report-2720.webp">
+              <img
+                src="/screens/report-1360.webp"
+                srcset="/screens/report-1360.webp 1360w, /screens/report-2720.webp 2720w"
+                sizes="(min-width: 768px) 46vw, 100vw"
+                width="1360"
+                height="860"
+                loading="lazy"
+                decoding="async"
+                alt="A single report with its activity timeline, severity, CVSS vector and response times."
+              />
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section--teal" id="hacktivity" aria-labelledby="hacktivity-title">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 id="hacktivity-title">Hacktivity search and earnings by month</h2>
+            <p class="lead">
+              Build Hacktivity queries with filters instead of Lucene syntax and save the ones you reuse.
+              Earnings show this year against last, monthly totals and a CSV export.
+            </p>
+          </div>
+          <div class="pair">
+            <a class="shot" href="screens/hacktivity-2720.webp">
+              <img
+                src="/screens/hacktivity-1360.webp"
+                srcset="/screens/hacktivity-1360.webp 1360w, /screens/hacktivity-2720.webp 2720w"
+                sizes="(min-width: 768px) 46vw, 100vw"
+                width="1360"
+                height="860"
+                loading="lazy"
+                decoding="async"
+                alt="Hacktivity results with a query builder and a details panel showing a report summary."
+              />
+            </a>
+            <a class="shot" href="screens/earnings-2720.webp">
+              <img
+                src="/screens/earnings-1360.webp"
+                srcset="/screens/earnings-1360.webp 1360w, /screens/earnings-2720.webp 2720w"
+                sizes="(min-width: 768px) 46vw, 100vw"
+                width="1360"
+                height="860"
+                loading="lazy"
+                decoding="async"
+                alt="The earnings page: balance, year to date, average and largest bounty, and a monthly chart."
+              />
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section--dark" id="security" aria-labelledby="security-title">
+        <div class="wrap split split--security">
+          <div class="split-text">
+            <h2 id="security-title">Your API token never reaches the web view</h2>
+            <p class="lead">
+              Scopedeck treats its own interface as untrusted. All HTTP runs in a Rust core, and the web view
+              can only call named commands. None of them return the token.
+            </p>
+            <figure class="trust" data-moment>
+              <svg viewBox="0 0 400 300" role="img" aria-labelledby="trust-title trust-desc">
+                <title id="trust-title">Trust boundary</title>
+                <desc id="trust-desc">
+                  The web view calls named commands on the Rust core. The core reads the token from the OS
+                  keychain and is the only part that talks to api.hackerone.com.
+                </desc>
+                <g class="trust-lines" fill="none">
+                  <path d="M200 64V122" />
+                  <path d="M150 178L90 236" />
+                  <path d="M250 178L310 236" />
+                </g>
+                <g class="trust-pulses" fill="none">
+                  <path d="M200 64V122" />
+                  <path d="M250 178L310 236" />
+                </g>
+                <g class="trust-nodes">
+                  <rect x="80" y="16" width="240" height="48" rx="10" />
+                  <rect class="trust-core" x="80" y="122" width="240" height="56" rx="10" />
+                  <rect x="10" y="236" width="170" height="48" rx="10" />
+                  <rect x="220" y="236" width="170" height="48" rx="10" />
+                </g>
+                <g class="trust-labels" text-anchor="middle">
+                  <text x="200" y="46">Web view</text>
+                  <text class="trust-core-label" x="200" y="156">Rust core</text>
+                  <text x="95" y="266">OS keychain</text>
+                  <text x="305" y="266">api.hackerone.com</text>
+                </g>
+                <text class="trust-note" x="212" y="98">named commands</text>
+              </svg>
+            </figure>
+          </div>
+          <ul class="points">
+            <li>
+              <h3>Stored in the keychain</h3>
+              <p>
+                macOS Keychain, Windows Credential Manager or Secret Service. Never on disk, in logs or in the
+                cache.
+              </p>
+            </li>
+            <li>
+              <h3>No file paths from the UI</h3>
+              <p>Pickers and save dialogs run in Rust. The web view only sees opaque attachment ids.</p>
+            </li>
+            <li>
+              <h3>A strict Content Security Policy</h3>
+              <p>No remote scripts, and connections are limited to the app's own IPC.</p>
+            </li>
+            <li>
+              <h3>Tested for leaks</h3>
+              <p>
+                A test runs every command at trace logging and checks the token is in no log line, response or
+                database file.
+              </p>
+            </li>
+            <li>
+              <h3>Four network peers at most</h3>
+              <p>
+                The HackerOne API, its logo CDN, GitHub Releases for updates, and an AI provider only if you
+                turn the assistant on.
+              </p>
+            </li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <footer class="closing" id="source" aria-labelledby="source-title">
+      <div class="wrap">
+        <div class="close">
+          <div class="close-text">
+            <h2 id="source-title">Open source under the MIT license</h2>
+            <p class="lead">
+              The Rust core, the web view and the tests are in one public repository. Releases are signed, and
+              an update installs only after you confirm it and its signature checks out.
+            </p>
+            <div class="actions">
+              <a class="btn btn--solid" href="https://github.com/BankkRoll/scopedeck/releases/latest"
+                >Download Scopedeck</a
+              >
+              <a class="btn" href="https://github.com/BankkRoll/scopedeck">See the source on GitHub</a>
+            </div>
+          </div>
+          <pre class="code"><code><span class="code-dim"># Needs Node 22, pnpm 10 and Rust</span>
+git clone https://github.com/BankkRoll/scopedeck
+cd scopedeck
+pnpm install
+pnpm tauri dev</code></pre>
+        </div>
+        <div class="footer">
+          <ul class="footer-links">
+            <li>
+              <a href="https://github.com/BankkRoll/scopedeck/blob/main/docs/architecture.md"
+                >Architecture notes</a
+              >
+            </li>
+            <li>
+              <a href="https://github.com/BankkRoll/scopedeck/blob/main/CONTRIBUTING.md">Contributing</a>
+            </li>
+            <li>
+              <a href="https://github.com/BankkRoll/scopedeck/blob/main/SECURITY.md">Security policy</a>
+            </li>
+            <li><a href="https://github.com/BankkRoll/scopedeck/blob/main/LICENSE">MIT license</a></li>
+          </ul>
+          <p class="legal">
+            Scopedeck is an independent open-source project. It is not affiliated with, endorsed by or
+            sponsored by HackerOne. "HackerOne" is a trademark of its owner and is used here only to describe
+            the API the app talks to.
+          </p>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
