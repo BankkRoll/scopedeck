@@ -76,11 +76,11 @@ pub(crate) async fn read_upload(path: &Path, file_name: &str, content_type: &str
     Ok(UploadFile { file_name: file_name.to_owned(), content_type: content_type.to_owned(), bytes })
 }
 
-pub(crate) async fn save_text<R: Runtime>(
+pub(crate) async fn save_file<R: Runtime>(
     app: &AppHandle<R>,
     default_name: &str,
     extension: &str,
-    contents: String,
+    contents: &[u8],
 ) -> CommandResult<bool> {
     let (sender, receiver) = oneshot::channel();
     app.dialog().file().set_file_name(default_name).add_filter(extension.to_uppercase(), &[extension]).save_file(

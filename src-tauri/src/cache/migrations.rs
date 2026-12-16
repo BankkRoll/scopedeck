@@ -125,6 +125,12 @@ CREATE TABLE program_notes (
     updated_at TEXT NOT NULL
 );
 ",
+    r"
+CREATE TABLE profile (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    body TEXT NOT NULL
+);
+",
 ];
 
 pub(crate) fn run(conn: &mut Connection) -> rusqlite::Result<()> {
@@ -167,9 +173,11 @@ mod tests {
         conn.execute("INSERT INTO kv (key, value) VALUES ('settings', '{}')", []).unwrap();
         run(&mut conn).unwrap();
         let version: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0)).unwrap();
-        assert_eq!(version, 2);
+        assert_eq!(usize::try_from(version).unwrap(), MIGRATIONS.len());
         let kept: i64 = conn.query_row("SELECT COUNT(*) FROM kv", [], |row| row.get(0)).unwrap();
         assert_eq!(kept, 1);
         conn.execute("INSERT INTO program_notes (handle, body, updated_at) VALUES ('acme', 'n', 't')", []).unwrap();
+        conn.execute("INSERT INTO profile (id, body) VALUES (1, 'null')", []).unwrap();
+        assert!(conn.execute("INSERT INTO profile (id, body) VALUES (2, 'null')", []).is_err());
     }
 }

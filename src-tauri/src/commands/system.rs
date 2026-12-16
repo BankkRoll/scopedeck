@@ -1,5 +1,6 @@
 use serde::Serialize;
-use tauri::AppHandle;
+use tauri::ipc::{InvokeBody, Request};
+use tauri::{AppHandle, Manager};
 use tauri_plugin_notification::{NotificationExt, PermissionState};
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::UpdaterExt;
@@ -9,6 +10,13 @@ use crate::error::{CommandError, CommandResult};
 use crate::files;
 
 const ALLOWED_HOSTS: &[&str] = &["hackerone.com", "docs.hackerone.com", "api.hackerone.com"];
+
+const VIDEO_EXTENSIONS: &[&str] = &["mp4", "webm"];
+const MAX_VIDEO_BYTES: usize = 300 * 1024 * 1024;
+const MAX_VIDEO_STEM_CHARS: usize = 80;
+const DEFAULT_VIDEO_STEM: &str = "scopedeck-wrapped";
+const EXTENSION_HEADER: &str = "x-file-extension";
+const NAME_HEADER: &str = "x-file-name";
 
 // SECURITY: only HTTPS links to HackerOne's own hosts leave the app; anything else a page
 // (or a malicious markdown link in a report) asks to open is refused.
@@ -42,7 +50,55 @@ pub(crate) async fn save_text_file(
     if !matches!(extension.as_str(), "csv" | "json" | "txt" | "md") {
         return Err(CommandError::invalid("unsupported export format"));
     }
-    files::save_text(&app, &default_name, &extension, contents).await
+    files::save_file(&app, &default_name, &extension, contents.as_bytes()).await
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct VideoExport {
+    pub extension: &'static str,
+    pub file_name: String,
+}
+
+pub(crate) fn video_export(extension: Option<&str>, name: Option<&str>, size: usize) -> CommandResult<VideoExport> {
+    let extension = extension
+        .and_then(|requested| VIDEO_EXTENSIONS.iter().copied().find(|allowed| *allowed == requested))
+        .ok_or_else(|| CommandError::invalid("videos can only be saved as mp4 or webm"))?;
+    if size == 0 {
+        return Err(CommandError::invalid("the video is empty"));
+    }
+    if size > MAX_VIDEO_BYTES {
+        return Err(CommandError::invalid("the video is larger than 300 MB"));
+    }
+    let stem: String = name
+        .unwrap_or_default()
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
+        .take(MAX_VIDEO_STEM_CHARS)
+        .collect();
+    let stem = if stem.is_empty() { DEFAULT_VIDEO_STEM } else { &stem };
+    Ok(VideoExport { extension, file_name: format!("{stem}.{extension}") })
+}
+
+// The recording arrives as a raw IPC body so a few hundred megabytes never pass through JSON;
+// the format and suggested name ride along as headers.
+#[tauri::command]
+pub(crate) async fn save_video_file(app: AppHandle, request: Request<'_>) -> CommandResult<bool> {
+    let InvokeBody::Raw(bytes) = request.body() else {
+        return Err(CommandError::invalid("the video must be sent as raw bytes"));
+    };
+    let header = |name: &str| request.headers().get(name).and_then(|value| value.to_str().ok());
+    let export = video_export(header(EXTENSION_HEADER), header(NAME_HEADER), bytes.len())?;
+    files::save_file(&app, &export.file_name, export.extension, bytes).await
+}
+
+#[tauri::command]
+pub(crate) fn window_set_fullscreen(app: AppHandle, fullscreen: bool) -> CommandResult<()> {
+    let window = app
+        .get_webview_window("main")
+        .ok_or_else(|| CommandError::NotFound { message: "the main window is not open".to_owned() })?;
+    window
+        .set_fullscreen(fullscreen)
+        .map_err(|error| CommandError::file(format!("could not change full screen mode: {error}")))
 }
 
 #[tauri::command]
@@ -97,5 +153,38 @@ mod tests {
         assert!(allowed_external_url("https://user@hackerone.com/").is_none());
         assert!(allowed_external_url("file:///etc/passwd").is_none());
         assert!(allowed_external_url("javascript:alert(1)").is_none());
+    }
+
+    fn rejected(result: CommandResult<VideoExport>) -> bool {
+        matches!(result, Err(CommandError::Invalid { .. }))
+    }
+
+    #[test]
+    fn video_exports_allow_only_mp4_and_webm() {
+        let mp4 = video_export(Some("mp4"), Some("wrapped-2026"), 10).unwrap();
+        assert_eq!(mp4, VideoExport { extension: "mp4", file_name: "wrapped-2026.mp4".to_owned() });
+        assert_eq!(video_export(Some("webm"), None, 10).unwrap().file_name, "scopedeck-wrapped.webm");
+        for extension in [Some("exe"), Some("MP4"), Some("mp4 "), Some("mp4.exe"), Some(""), None] {
+            assert!(rejected(video_export(extension, None, 10)), "{extension:?} was accepted");
+        }
+    }
+
+    #[test]
+    fn video_exports_reject_empty_and_oversized_bodies() {
+        assert!(rejected(video_export(Some("mp4"), None, 0)));
+        assert!(rejected(video_export(Some("mp4"), None, MAX_VIDEO_BYTES + 1)));
+        assert!(video_export(Some("mp4"), None, MAX_VIDEO_BYTES).is_ok());
+    }
+
+    #[test]
+    fn video_export_names_are_sanitized() {
+        let name = |raw: &str| video_export(Some("webm"), Some(raw), 1).unwrap().file_name;
+        assert_eq!(name("../../etc/passwd"), "etcpasswd.webm");
+        assert_eq!(name("C:\\Users\\me\\clip"), "CUsersmeclip.webm");
+        assert_eq!(name("my wrapped_2026!"), "mywrapped_2026.webm");
+        assert_eq!(name("résumé"), "rsum.webm");
+        assert_eq!(name("..."), "scopedeck-wrapped.webm");
+        assert_eq!(name(""), "scopedeck-wrapped.webm");
+        assert_eq!(name(&"a".repeat(200)), format!("{}.webm", "a".repeat(80)));
     }
 }

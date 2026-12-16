@@ -28,6 +28,10 @@ export const queryKeys = {
     cached: ["earnings", "cached"] as const,
     sync: ["earnings", "sync"] as const,
   },
+  profile: {
+    cached: ["profile", "cached"] as const,
+    sync: ["profile", "sync"] as const,
+  },
   drafts: ["drafts"] as const,
   draft: (id: string) => ["draft", id] as const,
   templates: ["templates"] as const,

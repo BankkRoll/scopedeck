@@ -2,6 +2,7 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 use crate::api::client::ApiClient;
+use crate::api::me::{self, Profile};
 use crate::api::programs::{self, ScopeFilter};
 use crate::api::{payments, reports};
 use crate::cache::payments::EarningsSnapshot;
@@ -13,6 +14,7 @@ use crate::error::CommandResult;
 pub(crate) const PROGRAMS: &str = "programs";
 pub(crate) const REPORTS: &str = "reports";
 pub(crate) const EARNINGS: &str = "earnings";
+pub(crate) const PROFILE: &str = "profile";
 
 /// Structured scopes are rate limited to 50 requests a minute, so most refreshes only ask for
 /// scopes updated since the last sync. A periodic full fetch still catches removed assets.
@@ -114,6 +116,20 @@ pub(crate) async fn earnings(client: &ApiClient, cache: &Cache) -> CommandResult
         mark_synced(conn, EARNINGS, &started)
     })?;
     cached_earnings(cache)
+}
+
+pub(crate) fn cached_profile(cache: &Cache) -> CommandResult<Cached<Option<Profile>>> {
+    Ok(cache.with(|conn| Ok(Cached { data: cache::profile::read(conn)?, synced_at: synced_at(conn, PROFILE)? }))?)
+}
+
+pub(crate) async fn profile(client: &ApiClient, cache: &Cache) -> CommandResult<Cached<Option<Profile>>> {
+    let started = now();
+    let fetched = me::profile(client).await?;
+    cache.with(|conn| {
+        cache::profile::store(conn, Some(&fetched))?;
+        mark_synced(conn, PROFILE, &started)
+    })?;
+    cached_profile(cache)
 }
 
 #[cfg(test)]

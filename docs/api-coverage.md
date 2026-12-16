@@ -29,6 +29,7 @@ endpoint for it.
 | `GET /payments/balance`                                   | Earnings balance                                                                                                        | read              |
 | `GET /payments/earnings`                                  | Earnings history and charts                                                                                             | read              |
 | `GET /payments/payouts`                                   | Payout history                                                                                                          | read              |
+| `GET /me`                                                 | Reputation, signal, impact, their percentiles and rank, for the Wrapped standing scene                                  | read              |
 
 Rate limits are enforced client-side with a sliding window per bucket (reads 600 per minute,
 writes 25 per 20 seconds, structured scopes 50 per minute) so the app waits instead of drawing a 429. If the server still returns 429 or a transient 5xx, requests retry with full-jitter backoff
@@ -62,5 +63,5 @@ The two unverified rows are the most likely to move. If one of them breaks, upda
 ## Not covered
 
 The Hacker API has no endpoints for posting comments on a report, changing report state,
-managing your profile, or reading private messages. Scopedeck links to the report page for
+editing your profile, or reading private messages. Scopedeck links to the report page for
 these instead of scraping or automating the website.
