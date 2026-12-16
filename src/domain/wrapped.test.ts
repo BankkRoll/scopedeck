@@ -76,9 +76,9 @@ const profile: WrappedProfile = {
   username: "bankk",
   reputation: 1200,
   signal: 6.42,
-  signalPercentile: 4,
+  signalPercentile: 96,
   impact: 21.5,
-  impactPercentile: 8,
+  impactPercentile: 92,
   rank: 512,
 };
 
@@ -240,6 +240,23 @@ describe("buildWrapped", () => {
     expect(standing?.kicker).toBe("Signal 6.42");
     expect(standing?.headline).toBe("Top 4% of every hacker.");
     expect(withProfile.handle).toBe("bankk");
+  });
+
+  it("reads /me percentiles as higher-is-better and avoids faint praise", () => {
+    const reports = [1, 2, 3].map((n) => report(String(n), `2026-06-0${n}T00:00:00Z`));
+    const standing = (overrides: Partial<WrappedProfile>) =>
+      build(reports, [], "UTC", { profile: { ...profile, ...overrides } }).scenes.find(
+        (s) => s.kind === "standing",
+      );
+    expect(standing({ signal: 7, signalPercentile: 95 })?.headline).toBe("Top 5% of every hacker.");
+    expect(standing({ signalPercentile: 100 })?.headline).toBe("Top 1% of every hacker.");
+    expect(standing({ signalPercentile: 20, impactPercentile: 85 })?.headline).toBe("Top 15% by impact.");
+    expect(standing({ signalPercentile: 20, impactPercentile: 10, rank: 7084 })?.headline).toBe(
+      "Ranked #7,084.",
+    );
+    expect(
+      standing({ signalPercentile: null, impactPercentile: null, rank: null, reputation: 251 })?.headline,
+    ).toBe("251 reputation.");
   });
 
   it("notes award currencies other than USD, most common first", () => {

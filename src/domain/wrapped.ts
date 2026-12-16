@@ -20,9 +20,10 @@ export interface WrappedProfile {
   username: string | null;
   reputation: number | null;
   signal: number | null;
-  /** Share of hackers with a higher signal, 0–100. Lower is better. */
+  /** Percentile rank, 0–100, as `/me` returns it: 95 means better than 95% of hackers. */
   signalPercentile: number | null;
   impact: number | null;
+  /** Percentile rank, 0–100, higher is better. */
   impactPercentile: number | null;
   rank: number | null;
 }
@@ -258,9 +259,16 @@ function hourLabel(hour: number): string {
   return `${h12} ${hour < 12 ? "a.m." : "p.m."}`;
 }
 
-function percentileLabel(percentile: number): string {
-  const rounded = percentile < 1 ? Math.max(0.1, Math.round(percentile * 10) / 10) : Math.round(percentile);
-  return `${rounded}%`;
+/** The top share a percentile puts the hacker in, or `null` when it would not read as praise. */
+function topShare(percentile: number | null): number | null {
+  if (percentile === null || !Number.isFinite(percentile)) return null;
+  const share = 100 - percentile;
+  if (share > 50) return null;
+  return Math.max(share, 1);
+}
+
+function topLabel(share: number): string {
+  return `${Math.round(share)}%`;
 }
 
 function plural(count: number, one: string, many = `${one}s`): string {
@@ -445,18 +453,20 @@ function standingCopy(
       : profile.reputation !== null
         ? `Reputation ${profile.reputation.toLocaleString("en-US")}`
         : null;
-  if (profile.signalPercentile !== null) {
+  const signalTop = topShare(profile.signalPercentile);
+  if (signalTop !== null) {
     return {
       kicker: kicker ?? "Signal",
-      headline: `Top ${percentileLabel(profile.signalPercentile)} of every hacker.`,
-      core: Math.min(Math.max(profile.signalPercentile / 100, 0.01), 0.3),
+      headline: `Top ${topLabel(signalTop)} of every hacker.`,
+      core: Math.min(Math.max(signalTop / 100, 0.01), 0.3),
     };
   }
-  if (profile.impactPercentile !== null) {
+  const impactTop = topShare(profile.impactPercentile);
+  if (impactTop !== null) {
     return {
       kicker: profile.impact !== null ? `Impact ${profile.impact.toFixed(2)}` : (kicker ?? "Impact"),
-      headline: `Top ${percentileLabel(profile.impactPercentile)} by impact.`,
-      core: Math.min(Math.max(profile.impactPercentile / 100, 0.01), 0.3),
+      headline: `Top ${topLabel(impactTop)} by impact.`,
+      core: Math.min(Math.max(impactTop / 100, 0.01), 0.3),
     };
   }
   if (profile.rank !== null) {
@@ -482,8 +492,9 @@ function statsFor(w: Omit<Wrapped, "scenes" | "stats" | "availableYears">): Wrap
     { value: String(w.landed), label: "landed" },
   ];
   if (w.paid > 0) stats.push({ value: formatMoney(w.paid), label: "paid out" });
-  if (w.profile?.signalPercentile != null) {
-    stats.push({ value: `Top ${percentileLabel(w.profile.signalPercentile)}`, label: "by signal" });
+  const signalTop = topShare(w.profile?.signalPercentile ?? null);
+  if (signalTop !== null) {
+    stats.push({ value: `Top ${topLabel(signalTop)}`, label: "by signal" });
   } else if (w.criticals > 0) {
     stats.push({ value: String(w.criticals), label: "critical" });
   } else if (w.longestStreakDays > 1) {
@@ -660,9 +671,8 @@ export function recapText(wrapped: Wrapped, { includePrograms }: RecapOptions): 
   const parts = [plural(wrapped.reports, "report"), `${wrapped.landed} landed`];
   if (wrapped.criticals) parts.push(`${wrapped.criticals} critical`);
   if (wrapped.paid > 0) parts.push(`${formatMoney(wrapped.paid)} paid`);
-  if (wrapped.profile?.signalPercentile != null) {
-    parts.push(`top ${percentileLabel(wrapped.profile.signalPercentile)} by signal`);
-  }
+  const signalTop = topShare(wrapped.profile?.signalPercentile ?? null);
+  if (signalTop !== null) parts.push(`top ${topLabel(signalTop)} by signal`);
   let text = `My ${wrapped.year} on HackerOne: ${parts.join(", ")}.`;
   const weakness = wrapped.weaknesses[0];
   if (weakness) text += ` Weapon of choice: ${weakness.shortName}.`;
