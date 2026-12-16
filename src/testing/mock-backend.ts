@@ -139,6 +139,8 @@ interface MockState {
   profile: Json | null;
   /** When set, every `*_sync` command answers 401 until a valid sign-in, like a revoked token. */
   revoked: boolean;
+  /** Every `window_set_fullscreen` request, in order. */
+  fullscreenCalls: boolean[];
 }
 
 function initialState(): MockState {
@@ -195,6 +197,7 @@ function initialState(): MockState {
       rank: 7084,
     },
     revoked: false,
+    fullscreenCalls: [],
   };
 }
 
@@ -453,6 +456,7 @@ function handle(state: MockState, command: string, payload: InvokeArgs | undefin
       return note;
     }
     case "window_set_fullscreen":
+      state.fullscreenCalls.push(field(payload, "fullscreen") === true);
       return null;
     case "save_video_file":
       if (!(payload instanceof Uint8Array) || payload.byteLength === 0)

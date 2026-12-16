@@ -62,6 +62,27 @@ test.beforeEach(async ({ context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
 });
 
+/** A control outside the start card, which stays in the DOM, inert, once playback begins. */
+const control = (page: Page, label: string) =>
+  film(page).locator(`button[aria-label="${label}"]:not([inert] *)`);
+
+const fullscreenCalls = (page: Page) => page.evaluate(() => window.__mockBackend?.fullscreenCalls ?? []);
+
+test("fills the app window and only goes native fullscreen on request", async ({ page }) => {
+  await signInWithYear(page);
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Wrapped" }).click();
+  await playMuted(page);
+  expect(await fullscreenCalls(page)).toEqual([]);
+  const box = await film(page).boundingBox();
+  expect(box).toMatchObject({ x: 0, y: 0, width: 1360, height: 860 });
+
+  await control(page, "Enter fullscreen").click();
+  await expect(control(page, "Exit fullscreen")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(film(page)).toHaveCount(0);
+  expect(await fullscreenCalls(page)).toEqual([true, false]);
+});
+
 test("plays the film from the sidebar and steps through its scenes", async ({ page }) => {
   await signInWithYear(page);
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Wrapped" }).click();

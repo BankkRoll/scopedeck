@@ -15,7 +15,7 @@ import "./wrapped.css";
 
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { windowSetFullscreen } from "@/ipc/system";
 import { Film } from "./film";
 import { useWrapped } from "./use-wrapped";
@@ -51,20 +51,19 @@ export function WrappedPage() {
   const router = useRouter();
   const { wrapped, years, loading } = useWrapped(search.year);
   const [fullscreen, setFullscreen] = useState(false);
+  const fullscreenRef = useRef(false);
 
+  // NOTE: The film fills the app window. Native fullscreen is opt-in through the toggle, and is
+  // only undone on close when the film itself turned it on.
   useEffect(() => {
-    let active = true;
-    windowSetFullscreen(true).then(
-      () => {
-        if (active) setFullscreen(true);
-      },
-      () => undefined,
-    );
-    return () => {
-      active = false;
-      void windowSetFullscreen(false).catch(() => undefined);
-    };
-  }, []);
+    fullscreenRef.current = fullscreen;
+  }, [fullscreen]);
+  useEffect(
+    () => () => {
+      if (fullscreenRef.current) void windowSetFullscreen(false).catch(() => undefined);
+    },
+    [],
+  );
 
   const toggleFullscreen = useCallback(() => {
     const next = !fullscreen;

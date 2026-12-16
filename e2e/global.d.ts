@@ -12,5 +12,6 @@ interface Window {
     ai: Record<string, unknown>;
     profile: Record<string, unknown> | null;
     revoked: boolean;
+    fullscreenCalls: boolean[];
   };
 }
