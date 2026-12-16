@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, Outlet, useNavigate } from "@tanstack/react-router";
+import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { listen } from "@tauri-apps/api/event";
 import {
   Activity,
@@ -12,6 +12,7 @@ import {
   PenLine,
   Search,
   Settings,
+  Sparkles,
   WifiOff,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -25,6 +26,7 @@ import { cn } from "@/lib/cn";
 import { usePersistedState } from "@/lib/persisted-state";
 import { AppMark } from "@/features/auth/onboarding";
 import { CredentialsDialog } from "@/features/auth/credentials-dialog";
+import { WrappedBanner } from "@/features/wrapped/wrapped-banner";
 import { useOnline } from "@/lib/connectivity";
 import { queryKeys } from "@/query/keys";
 import { CommandPalette } from "./command-palette";
@@ -32,7 +34,7 @@ import { MOD_LABEL, useGlobalShortcuts, type ShortcutAction } from "./shortcuts"
 import { ShortcutsDialog } from "./shortcuts-dialog";
 import { runViewAction } from "./view-actions";
 
-type NavTarget = "/programs" | "/reports" | "/intents" | "/hacktivity" | "/earnings";
+type NavTarget = "/programs" | "/reports" | "/intents" | "/hacktivity" | "/earnings" | "/wrapped";
 
 const NAV: { to: NavTarget; label: string; icon: ReactNode; keys: string }[] = [
   { to: "/programs", label: "Programs", icon: <LayoutList />, keys: "G P" },
@@ -40,6 +42,7 @@ const NAV: { to: NavTarget; label: string; icon: ReactNode; keys: string }[] = [
   { to: "/intents", label: "Report intents", icon: <FileStack />, keys: "G I" },
   { to: "/hacktivity", label: "Hacktivity", icon: <Activity />, keys: "G H" },
   { to: "/earnings", label: "Earnings", icon: <Coins />, keys: "G E" },
+  { to: "/wrapped", label: "Wrapped", icon: <Sparkles />, keys: "G W" },
 ];
 
 const navClass =
@@ -68,6 +71,7 @@ function useBackendEvents() {
   }, [queryClient]);
 }
 
+/** The root layout: sidebar, main outlet and the app-wide dialogs and shortcuts. */
 export function AppShell() {
   const navigate = useNavigate();
   const online = useOnline();
@@ -80,43 +84,50 @@ export function AppShell() {
     setCollapsed((current) => !current);
   };
 
-  useGlobalShortcuts((action: ShortcutAction) => {
-    const routes: Partial<Record<ShortcutAction, NavTarget | "/settings">> = {
-      goPrograms: "/programs",
-      goReports: "/reports",
-      goIntents: "/intents",
-      goHacktivity: "/hacktivity",
-      goEarnings: "/earnings",
-      goSettings: "/settings",
-    };
-    const route = routes[action];
-    if (route) {
-      void navigate({ to: route });
-      return;
-    }
-    switch (action) {
-      case "palette":
-        setPaletteOpen((open) => !open);
+  // The film owns the keyboard (arrows, space, M, F, Esc) while it plays over the shell.
+  const filmOpen = useRouterState({ select: (state) => state.location.pathname === "/wrapped" });
+
+  useGlobalShortcuts(
+    (action: ShortcutAction) => {
+      const routes: Partial<Record<ShortcutAction, NavTarget | "/settings">> = {
+        goPrograms: "/programs",
+        goReports: "/reports",
+        goIntents: "/intents",
+        goHacktivity: "/hacktivity",
+        goEarnings: "/earnings",
+        goWrapped: "/wrapped",
+        goSettings: "/settings",
+      };
+      const route = routes[action];
+      if (route) {
+        void navigate({ to: route });
         return;
-      case "help":
-        setShortcutsOpen(true);
-        return;
-      case "compose":
-        void navigate({ to: "/compose", search: {} });
-        return;
-      case "refresh":
-        if (!runViewAction("refresh")) toast("Nothing to sync on this view");
-        return;
-      case "search":
-        runViewAction("search");
-        return;
-      case "toggleSidebar":
-        toggleSidebar();
-        return;
-      default:
-        return;
-    }
-  });
+      }
+      switch (action) {
+        case "palette":
+          setPaletteOpen((open) => !open);
+          return;
+        case "help":
+          setShortcutsOpen(true);
+          return;
+        case "compose":
+          void navigate({ to: "/compose", search: {} });
+          return;
+        case "refresh":
+          if (!runViewAction("refresh")) toast("Nothing to sync on this view");
+          return;
+        case "search":
+          runViewAction("search");
+          return;
+        case "toggleSidebar":
+          toggleSidebar();
+          return;
+        default:
+          return;
+      }
+    },
+    { enabled: !filmOpen },
+  );
 
   return (
     <div className="flex h-full">
@@ -262,6 +273,7 @@ export function AppShell() {
         </div>
       </aside>
       <main className="flex min-w-0 flex-1 flex-col bg-ground">
+        <WrappedBanner />
         <Outlet />
       </main>
       <CommandPalette

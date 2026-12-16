@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 
+/** Every app-wide command a key binding can trigger. */
 export type ShortcutAction =
   | "palette"
   | "help"
@@ -8,12 +9,14 @@ export type ShortcutAction =
   | "goIntents"
   | "goHacktivity"
   | "goEarnings"
+  | "goWrapped"
   | "goSettings"
   | "compose"
   | "search"
   | "refresh"
   | "toggleSidebar";
 
+/** One row of the shortcuts dialog. */
 export interface ShortcutDefinition {
   action: ShortcutAction;
   keys: string[];
@@ -21,8 +24,10 @@ export interface ShortcutDefinition {
 }
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+/** The platform modifier as shown in hints: ⌘ on Apple platforms, Ctrl elsewhere. */
 export const MOD_LABEL = isMac ? "⌘" : "Ctrl";
 
+/** App-wide shortcuts, in the order the shortcuts dialog lists them. */
 export const SHORTCUTS: ShortcutDefinition[] = [
   { action: "palette", keys: [MOD_LABEL, "K"], label: "Open the command palette" },
   { action: "toggleSidebar", keys: [MOD_LABEL, "B"], label: "Show or hide the sidebar" },
@@ -35,9 +40,11 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: "goIntents", keys: ["G", "I"], label: "Go to report intents" },
   { action: "goHacktivity", keys: ["G", "H"], label: "Go to hacktivity" },
   { action: "goEarnings", keys: ["G", "E"], label: "Go to earnings" },
+  { action: "goWrapped", keys: ["G", "W"], label: "Open Wrapped" },
   { action: "goSettings", keys: [MOD_LABEL, ","], label: "Open settings" },
 ];
 
+/** Shortcuts handled by lists and forms themselves, listed for discoverability. */
 export const LIST_SHORTCUTS = [
   { keys: ["J"], label: "Next row" },
   { keys: ["K"], label: "Previous row" },
@@ -51,6 +58,7 @@ const SEQUENCES: Record<string, ShortcutAction> = {
   i: "goIntents",
   h: "goHacktivity",
   e: "goEarnings",
+  w: "goWrapped",
 };
 
 const SINGLE: Record<string, ShortcutAction> = {
@@ -71,15 +79,40 @@ function isTyping(target: EventTarget | null): boolean {
   );
 }
 
-export function useGlobalShortcuts(onAction: (action: ShortcutAction) => void): void {
+/** Options for {@link useGlobalShortcuts}. */
+export interface GlobalShortcutOptions {
+  /**
+   * When false, every key passes through untouched. Set it while a fullscreen view that owns
+   * the keyboard is open, so app shortcuts don't fire underneath it.
+   */
+  enabled?: boolean;
+}
+
+/**
+ * Listens for the app-wide shortcuts in {@link SHORTCUTS} on `window`, ignoring keys typed into
+ * inputs and editors.
+ *
+ * @param onAction - Called with the matched action; the latest callback is always used.
+ * @param options - See {@link GlobalShortcutOptions}.
+ */
+export function useGlobalShortcuts(
+  onAction: (action: ShortcutAction) => void,
+  { enabled = true }: GlobalShortcutOptions = {},
+): void {
   const handlerRef = useRef(onAction);
+  const enabledRef = useRef(enabled);
   useEffect(() => {
     handlerRef.current = onAction;
+    enabledRef.current = enabled;
   });
 
   useEffect(() => {
     let pendingG = 0;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (!enabledRef.current) {
+        pendingG = 0;
+        return;
+      }
       const mod = event.metaKey || event.ctrlKey;
       const fire = (action: ShortcutAction) => {
         event.preventDefault();

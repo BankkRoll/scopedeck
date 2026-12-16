@@ -25,6 +25,7 @@ const itemClass =
 const groupClass =
   "px-1.5 pb-1.5 [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pt-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-[13px] [&_[cmdk-group-heading]]:text-faint";
 
+/** The Ctrl/⌘ K palette: jump to programs, reports, drafts, views and actions. */
 export function CommandPalette({ open, onOpenChange, onShowShortcuts, username }: PaletteProps) {
   const navigate = useNavigate();
   const lookup = useProgramLookup();
@@ -152,6 +153,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts, username }
                   ["Report intents", "/intents", "G I"],
                   ["Hacktivity", "/hacktivity", "G H"],
                   ["Earnings", "/earnings", "G E"],
+                  ["Wrapped", "/wrapped", "G W"],
                   ["Settings", "/settings", ""],
                 ]
                   .filter(([label]) => !needle || (label ?? "").toLowerCase().includes(needle))
@@ -172,6 +174,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts, username }
               <Command.Group heading="Actions" className={groupClass}>
                 {[
                   { label: "Write a new report", run: () => void navigate({ to: "/compose", search: {} }) },
+                  { label: "Open Wrapped", run: () => void navigate({ to: "/wrapped", search: {} }) },
                   { label: "Show keyboard shortcuts", run: onShowShortcuts },
                   {
                     label: "Open API token settings on HackerOne",

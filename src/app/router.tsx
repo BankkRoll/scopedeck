@@ -76,6 +76,23 @@ const earningsRoute = createRoute({
   path: "/earnings",
   component: EarningsPage,
 });
+
+// NOTE: Hash URLs hand search values over as strings, so numbers are coerced, and a malformed
+// value falls back to the default instead of failing the whole route.
+const wrappedSearchSchema = z.object({
+  year: z.coerce.number().int().min(2000).max(2100).optional().catch(undefined),
+  scene: z.coerce.number().int().min(0).optional().catch(undefined),
+});
+
+// The film draws itself as a fullscreen overlay, so it stays a root child and the shell keeps
+// rendering beneath it.
+const wrappedRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/wrapped",
+  validateSearch: (search) => wrappedSearchSchema.parse(search),
+  component: lazyRouteComponent(() => import("@/features/wrapped/wrapped-page"), "WrappedPage"),
+});
+
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings",
@@ -92,9 +109,11 @@ const routeTree = rootRoute.addChildren([
   intentsRoute,
   hacktivityRoute,
   earningsRoute,
+  wrappedRoute,
   settingsRoute,
 ]);
 
+/** The app router. Hash history, because the Tauri webview serves the bundle from a custom protocol. */
 export const router = createRouter({ routeTree, history: createHashHistory(), defaultPreload: false });
 
 declare module "@tanstack/react-router" {
