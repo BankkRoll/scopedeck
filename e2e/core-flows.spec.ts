@@ -16,6 +16,7 @@ test("onboarding rejects bad credentials, then connects with a valid token", asy
 
   await signIn(page);
   await expect(page.getByRole("link", { name: "researcher" })).toBeVisible();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
 });
 
 test("browses a program, its scope, exclusions and sanitized policy", async ({ signedIn: page }) => {
@@ -196,4 +197,29 @@ test("opens the command palette and jumps to a program", async ({ signedIn: page
   await page.getByPlaceholder("Jump to a program, asset, report or action").fill("glob");
   await page.getByRole("option", { name: /Globex/ }).click();
   await expect(page.getByRole("heading", { name: "Globex", exact: true })).toBeVisible();
+});
+
+test("a revoked token blocks the app until new credentials are saved", async ({ signedIn: page }) => {
+  await page.evaluate(() => {
+    if (window.__mockBackend) window.__mockBackend.revoked = true;
+  });
+  await page.getByRole("link", { name: "Reports" }).click();
+  await page.keyboard.press("r");
+
+  const dialog = page.getByRole("alertdialog", { name: "HackerOne rejected your API credentials" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Close" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.mouse.click(8, 8);
+  await expect(dialog).toBeVisible();
+
+  await dialog.getByLabel("HackerOne username").fill("researcher");
+  await dialog.getByLabel("API token").fill("wrong-token");
+  await dialog.getByRole("button", { name: "Update credentials" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("HackerOne rejected your API credentials");
+
+  await dialog.getByLabel("API token").fill("valid-token");
+  await dialog.getByRole("button", { name: "Update credentials" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Reports" })).toBeVisible();
 });

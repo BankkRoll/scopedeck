@@ -7,6 +7,7 @@ import { ErrorNotice } from "@/components/status";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { hackerOne } from "@/domain/deep-links";
+import { clearCredentialsRejected } from "@/lib/credentials-alarm";
 import { queryKeys } from "@/query/keys";
 
 interface CredentialFormProps {
@@ -22,8 +23,10 @@ export function CredentialForm({ submitLabel, onSignedIn }: CredentialFormProps)
   const tokenId = useId();
   const mutation = useMutation({
     mutationFn: () => signIn(username, token),
+    meta: { checksCredentials: true },
     onSuccess: async (status) => {
       setToken("");
+      clearCredentialsRejected();
       queryClient.setQueryData(queryKeys.auth, status);
       await queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== "auth" });
       onSignedIn?.();

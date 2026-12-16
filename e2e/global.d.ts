@@ -10,5 +10,7 @@ interface Window {
     intents: Record<string, unknown>[];
     balance: number;
     ai: Record<string, unknown>;
+    profile: Record<string, unknown> | null;
+    revoked: boolean;
   };
 }

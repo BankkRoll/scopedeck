@@ -24,6 +24,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { usePersistedState } from "@/lib/persisted-state";
 import { AppMark } from "@/features/auth/onboarding";
+import { CredentialsDialog } from "@/features/auth/credentials-dialog";
 import { useOnline } from "@/lib/connectivity";
 import { queryKeys } from "@/query/keys";
 import { CommandPalette } from "./command-palette";
@@ -272,6 +273,7 @@ export function AppShell() {
         username={auth.data?.username ?? null}
       />
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      <CredentialsDialog />
     </div>
   );
 }

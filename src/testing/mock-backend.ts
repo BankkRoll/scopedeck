@@ -136,6 +136,9 @@ interface MockState {
   intents: Json[];
   ai: Json;
   notes: Map<string, Json>;
+  profile: Json | null;
+  /** When set, every `*_sync` command answers 401 until a valid sign-in, like a revoked token. */
+  revoked: boolean;
 }
 
 function initialState(): MockState {
@@ -181,6 +184,17 @@ function initialState(): MockState {
     intents: [],
     ai: { provider: "anthropic", model: "claude-sonnet-5-5", baseUrl: null, enabled: false, hasKey: false },
     notes: new Map(),
+    profile: {
+      username: "researcher",
+      name: "Researcher",
+      reputation: 251,
+      signal: 7,
+      signalPercentile: 95,
+      impact: 18.3,
+      impactPercentile: 85,
+      rank: 7084,
+    },
+    revoked: false,
   };
 }
 
@@ -241,12 +255,14 @@ function mockCompletion(system: string, prompt: string): string {
 }
 
 function handle(state: MockState, command: string, payload: InvokeArgs | undefined): unknown {
+  if (state.revoked && command.endsWith("_sync")) throw unauthorized;
   switch (command) {
     case "auth_status":
       return { username: state.username };
     case "sign_in": {
       if (text(payload, "token") !== "valid-token") throw unauthorized;
       state.username = text(payload, "username");
+      state.revoked = false;
       return { username: state.username };
     }
     case "sign_out":
@@ -369,6 +385,9 @@ function handle(state: MockState, command: string, payload: InvokeArgs | undefin
         earnings: state.earnings,
         payouts: state.payouts,
       });
+    case "profile_cached":
+    case "profile_sync":
+      return cached(state.profile);
     case "drafts_list":
       return [...state.drafts.values()];
     case "draft_get":
