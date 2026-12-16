@@ -39,4 +39,20 @@ export const queryKeys = {
   update: ["update"] as const,
   aiSettings: ["ai-settings"] as const,
   programNote: (handle: string) => ["program-note", handle] as const,
+  programBountyTable: {
+    cached: (handle: string) => ["program", handle, "bounty-table", "cached"] as const,
+    sync: (handle: string) => ["program", handle, "bounty-table", "sync"] as const,
+  },
+  programUpdates: {
+    cached: (handle: string) => ["program", handle, "updates", "cached"] as const,
+    sync: (handle: string) => ["program", handle, "updates", "sync"] as const,
+  },
+  programPolicyVersions: {
+    cached: (handle: string) => ["program", handle, "policy-versions", "cached"] as const,
+    sync: (handle: string) => ["program", handle, "policy-versions", "sync"] as const,
+  },
+  programCustomFields: {
+    cached: (handle: string) => ["program", handle, "custom-fields", "cached"] as const,
+    sync: (handle: string) => ["program", handle, "custom-fields", "sync"] as const,
+  },
 };

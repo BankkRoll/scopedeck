@@ -56,6 +56,13 @@ async fn mock_api() -> MockServer {
         .mount(&server)
         .await;
     Mock::given(method("GET"))
+        .and(path("/v1/hackers/programs/acme/updates"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({ "data": [{
+            "id": "1", "type": "program-update", "attributes": { "title": "2026-11-03", "message": "Scope grew" }
+        }] })))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
         .and(path("/v1/hackers/me/reports"))
         .respond_with(ResponseTemplate::new(401).insert_header("www-authenticate", "Basic realm=\"api\""))
         .mount(&server)
@@ -93,6 +100,7 @@ async fn credentials_never_reach_logs_database_or_webview_payloads() {
 
     let programs = sync::programs(&client, &state.cache).await.unwrap();
     let profile = sync::profile(&client, &state.cache).await.unwrap();
+    let updates = crate::commands::program_extras::sync_updates(&client, &state.cache, "acme").await.unwrap();
     assert_eq!(profile.data.as_ref().and_then(|p| p.username.as_deref()), Some(TEST_USERNAME));
     let failure = sync::reports(&client, &state.cache).await.unwrap_err();
     tracing::error!(error = %failure, debug = ?failure, client_state = ?state.restore().await, "captured failure");
@@ -109,6 +117,7 @@ async fn credentials_never_reach_logs_database_or_webview_payloads() {
     for payload in [
         serde_json::to_vec(&programs).unwrap(),
         serde_json::to_vec(&profile).unwrap(),
+        serde_json::to_vec(&updates).unwrap(),
         serde_json::to_vec(&sync::cached_profile(&state.cache).unwrap()).unwrap(),
         serde_json::to_vec(&failure).unwrap(),
         serde_json::to_vec(&state.restore().await.unwrap()).unwrap(),

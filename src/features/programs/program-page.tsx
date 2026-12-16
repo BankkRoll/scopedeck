@@ -1,8 +1,9 @@
 import { Link, useParams } from "@tanstack/react-router";
 import { ArrowUpRight, Star } from "lucide-react";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
+import { z } from "zod";
 import { openOnHackerOne } from "@/lib/open-external";
-import { Markdown } from "@/components/markdown";
+import { usePersistedState } from "@/lib/persisted-state";
 import { EmptyState, ErrorNotice, PageHeader, SyncStatus } from "@/components/status";
 import { ProgramAvatar } from "@/components/program-avatar";
 import { Badge } from "@/components/ui/badge";
@@ -11,20 +12,43 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { hackerOne } from "@/domain/deep-links";
 import { formatDate, formatMoney, formatRelative, humanize } from "@/domain/format";
 import { formatPercent, reportsForProgram, validReportRate } from "@/domain/program-insights";
+import { unreadUpdateIds } from "@/domain/program-facts";
 import { cn } from "@/lib/cn";
 import { useViewAction } from "@/features/shell/view-actions";
 import { useReports } from "@/features/reports/use-reports";
 import { NotesPanel } from "./notes-panel";
+import { PolicyTab } from "./policy-tab";
 import { ProgramHacktivityTab } from "./program-hacktivity-tab";
 import { ProgramReportsTab } from "./program-reports-tab";
+import { RewardsTab } from "./rewards-tab";
 import { ScopePanel } from "./scope-panel";
+import { UpdatesTab } from "./updates-tab";
+import { useProgramUpdates } from "./use-program-extras";
 import { usePinProgram, useProgram } from "./use-programs";
+
+const GATEWAY_EXPLAINER =
+  "Testing must go through HackerOne Gateway, a VPN the program requires so it can tell researcher traffic apart.";
+
+/** Newest update timestamp the user has seen, per program handle. */
+const updatesSeenSchema = z.record(z.string(), z.string());
 
 export function ProgramPage() {
   const { handle } = useParams({ from: "/programs/$handle" });
   const detail = useProgram(handle);
   const pin = usePinProgram();
   useViewAction("refresh", detail.refresh);
+
+  // NOTE: Updates load with the page, not the tab, so the tab can show its unread dot.
+  const updates = useProgramUpdates(handle);
+  const [updatesSeen, setUpdatesSeen] = usePersistedState("programs.updatesSeen", updatesSeenSchema, {});
+  const lastSeenUpdate = updatesSeen[handle] ?? null;
+  const markUpdatesSeen = useCallback(
+    (newest: string) => {
+      setUpdatesSeen((current) => ({ ...current, [handle]: newest }));
+    },
+    [handle, setUpdatesSeen],
+  );
+  const unreadUpdates = unreadUpdateIds(updates.data ?? [], lastSeenUpdate).size;
 
   const reports = useReports();
   const myReports = useMemo(() => reportsForProgram(reports.data ?? [], handle), [reports.data, handle]);
@@ -112,6 +136,17 @@ export function ProgramPage() {
               {program.triageActive ? <Badge>Managed triage</Badge> : null}
               {program.fastPayments ? <Badge>Fast payments</Badge> : null}
               {program.goldStandardSafeHarbor ? <Badge>Gold standard safe harbor</Badge> : null}
+              {program.aiSafeHarbor ? (
+                <Badge title="The program's safe harbor also covers research on its AI systems">
+                  AI safe harbor
+                </Badge>
+              ) : null}
+              {program.gateway ? (
+                <Badge className="border-warning/50 text-ink" title={GATEWAY_EXPLAINER}>
+                  Gateway required
+                </Badge>
+              ) : null}
+              {program.credentialsAvailable ? <Badge>Test credentials available</Badge> : null}
               {program.openScope ? <Badge>Open scope</Badge> : null}
               {program.allowsBountySplitting ? <Badge>Bounty splitting</Badge> : null}
             </div>
@@ -139,6 +174,18 @@ export function ProgramPage() {
       <Tabs defaultValue="policy" className="flex min-h-0 flex-1 flex-col">
         <TabsList>
           <TabsTrigger value="policy">Policy</TabsTrigger>
+          {program?.offersBounties ? <TabsTrigger value="rewards">Rewards</TabsTrigger> : null}
+          <TabsTrigger value="updates">
+            Updates
+            {unreadUpdates > 0 ? (
+              <span
+                className="size-1.5 rounded-full bg-accent"
+                role="img"
+                aria-label={`${unreadUpdates} unread`}
+                title={`${unreadUpdates} unread`}
+              />
+            ) : null}
+          </TabsTrigger>
           <TabsTrigger value="scope">
             Scope <span className="font-mono text-faint">{detail.data?.scopes.length ?? 0}</span>
           </TabsTrigger>
@@ -205,12 +252,23 @@ export function ProgramPage() {
             ))}
           </ul>
         </TabsContent>
-        <TabsContent value="policy" className="min-h-0 overflow-y-auto px-5 py-4">
-          {program?.policy ? (
-            <Markdown source={program.policy} className="max-w-3xl" />
-          ) : (
-            <EmptyState title="No policy text">The API returned no policy for this program.</EmptyState>
-          )}
+        <TabsContent value="policy">
+          <PolicyTab handle={handle} program={program} />
+        </TabsContent>
+        {program?.offersBounties ? (
+          <TabsContent value="rewards">
+            <RewardsTab handle={handle} currency={program.currency ?? "USD"} />
+          </TabsContent>
+        ) : null}
+        <TabsContent value="updates">
+          <UpdatesTab
+            key={handle}
+            updates={updates.data}
+            loading={updates.loadingCache || updates.syncing}
+            error={updates.syncError}
+            lastSeen={lastSeenUpdate}
+            onSeen={markUpdatesSeen}
+          />
         </TabsContent>
         <TabsContent value="reports">
           <ProgramReportsTab reports={myReports} loading={reports.loadingCache} />

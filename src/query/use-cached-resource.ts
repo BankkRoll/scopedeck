@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
+import { useState } from "react";
 import { toAppError, type AppError } from "@/ipc/errors";
 import type { Cached } from "@/ipc/common";
 import { useSettings } from "@/features/settings/use-settings";
@@ -9,6 +10,12 @@ interface CachedResourceOptions<T> {
   readCache: () => Promise<Cached<T>>;
   sync: () => Promise<Cached<T>>;
   enabled?: boolean;
+  /**
+   * How long a sync stays fresh, in milliseconds, for resources that rarely change. Replaces
+   * the user's sync interval, and the locally stored sync time counts too, so reopening the
+   * app does not refetch something synced a few minutes earlier.
+   */
+  freshFor?: number;
 }
 
 export interface CachedResource<T> {
@@ -30,10 +37,16 @@ export function useCachedResource<T>({
   readCache,
   sync,
   enabled = true,
+  freshFor,
 }: CachedResourceOptions<T>): CachedResource<T> {
   const queryClient = useQueryClient();
   const { settings } = useSettings();
+  const [mountedAt] = useState(() => Date.now());
   const cache = useQuery({ queryKey: cacheKey, queryFn: readCache, staleTime: Infinity, enabled });
+  const interval = freshFor ?? settings.syncIntervalMinutes * 60_000;
+  const storedAt = cache.data?.syncedAt ? Date.parse(cache.data.syncedAt) : Number.NaN;
+  const freshOnDisk = freshFor !== undefined && mountedAt - storedAt < freshFor;
+  const waitingForDisk = freshFor !== undefined && cache.isPending;
   const syncQuery = useQuery({
     queryKey: syncKey,
     queryFn: async () => {
@@ -41,9 +54,9 @@ export function useCachedResource<T>({
       queryClient.setQueryData(cacheKey, fresh);
       return fresh.syncedAt;
     },
-    enabled,
-    staleTime: settings.syncIntervalMinutes * 60_000,
-    refetchInterval: settings.syncIntervalMinutes * 60_000,
+    enabled: enabled && !waitingForDisk && !freshOnDisk,
+    staleTime: interval,
+    refetchInterval: interval,
   });
 
   return {

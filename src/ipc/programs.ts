@@ -1,6 +1,59 @@
 import { z } from "zod";
 import { call } from "./invoke";
-import { cached, voidSchema } from "./common";
+import { attachmentSchema, cached, voidSchema } from "./common";
+
+/**
+ * A severity method HackerOne lets a program allow. Kept as a plain string so a method added
+ * later does not fail parsing; see `SEVERITY_METHODS` in the composer for the known ones.
+ */
+export const severityCalculationMethodSchema = z.string();
+
+/** What a program asks of every submission (`submission_requirements`). */
+export const submissionRequirementsSchema = z.object({
+  /** Allowed methods in HackerOne's order, such as `cvss_4_0`, `cvss_3_1`, `cvss_3_0_hackerone`, `manual`. */
+  severityCalculationMethods: z.array(severityCalculationMethodSchema).default([]),
+  assetRequired: z.boolean().nullable().default(null),
+  weaknessRequired: z.boolean().nullable().default(null),
+  /** Minimum signal to report; can be negative. */
+  signalRequirement: z.number().nullable().default(null),
+});
+export type SubmissionRequirements = z.infer<typeof submissionRequirementsSchema>;
+
+/** Whether the signed-in hacker may report to the program now (`submission_eligibility`). */
+export const submissionEligibilitySchema = z.object({
+  identityVerificationNeeded: z.boolean().nullable().default(null),
+  remainingTrialReports: z.number().nullable().default(null),
+  subjectToSignalRequirement: z.boolean().nullable().default(null),
+  trialReportsExhaustedReason: z.string().nullable().default(null),
+});
+export type SubmissionEligibility = z.infer<typeof submissionEligibilitySchema>;
+
+/** A platform or exemplary standard the program opts out of, with its stated reason. */
+export const standardsExclusionSchema = z.object({
+  platformStandard: z.string().nullable().default(null),
+  justification: z.string().nullable().default(null),
+});
+export type StandardsExclusion = z.infer<typeof standardsExclusionSchema>;
+
+// NOTE: Fields from here on come from the program detail endpoint only. `null` means "not
+// known yet" (never synced in detail, or cached by an older version), not "none".
+const programDetailFields = {
+  submissionRequirements: submissionRequirementsSchema.nullable().default(null),
+  submissionEligibility: submissionEligibilitySchema.nullable().default(null),
+  hasRequiredCustomFields: z.boolean().nullable().default(null),
+  criticalSubmissionsEnabled: z.boolean().nullable().default(null),
+  credentialsAvailable: z.boolean().nullable().default(null),
+  credentialInstructions: z.string().nullable().default(null),
+  introduction: z.string().nullable().default(null),
+  disclosureDeclaration: z.string().nullable().default(null),
+  contactEmail: z.string().nullable().default(null),
+  aiSafeHarbor: z.boolean().nullable().default(null),
+  gateway: z.boolean().nullable().default(null),
+  platformStandardsExclusions: z.array(standardsExclusionSchema).nullable().default(null),
+  exemplaryStandardsExclusions: z.array(standardsExclusionSchema).nullable().default(null),
+  /** Files attached to the program's policy. */
+  attachments: z.array(attachmentSchema).nullable().default(null),
+};
 
 export const programSchema = z.object({
   id: z.string(),
@@ -23,6 +76,7 @@ export const programSchema = z.object({
   openScope: z.boolean().nullable(),
   fastPayments: z.boolean().nullable(),
   goldStandardSafeHarbor: z.boolean().nullable(),
+  ...programDetailFields,
 });
 export type Program = z.infer<typeof programSchema>;
 

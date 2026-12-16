@@ -3,6 +3,7 @@ mod migrations;
 pub(crate) mod notes;
 pub(crate) mod payments;
 pub(crate) mod profile;
+pub(crate) mod program_extras;
 pub(crate) mod programs;
 pub(crate) mod reports;
 pub(crate) mod search;
@@ -109,6 +110,7 @@ pub(crate) fn clear_synced_data(conn: &mut Connection) -> Result<(), CacheError>
          DELETE FROM earnings;
          DELETE FROM payouts;
          DELETE FROM profile;
+         DELETE FROM program_extras;
          DELETE FROM kv WHERE key NOT IN ('settings', 'ai_settings');
          DELETE FROM search_index;",
     )?;

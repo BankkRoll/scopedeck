@@ -9,10 +9,14 @@ endpoint for it.
 | Endpoint                                                  | Used for                                                                                                                | Rate-limit bucket |
 | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------- |
 | `GET /programs`                                           | Program list; a one-item page also verifies credentials at sign-in                                                      | read              |
-| `GET /programs/{handle}`                                  | Program detail and policy                                                                                               | read              |
+| `GET /programs/{handle}`                                  | Program detail and policy; submission requirements and eligibility for the composer                                     | read              |
 | `GET /programs/{handle}/structured_scopes`                | Scope. Incremental syncs use `filter[updated_at__gt]`; large scopes page past the 10,000-item cap with `filter[id__gt]` | structured scopes |
 | `GET /programs/{handle}/scope_exclusions`                 | Exclusions checklist in the composer's review step                                                                      | read              |
 | `GET /programs/{handle}/weaknesses`                       | Weakness picker and finding import                                                                                      | read              |
+| `GET /programs/{handle}/bounty_table`                     | Rewards tab and expected reward per asset and severity. A 404 or empty `data` means the program has no table            | read              |
+| `GET /programs/{handle}/updates`                          | Updates tab with unread markers. First page only                                                                        | read              |
+| `GET /programs/{handle}/policy_versions`                  | Policy history and diff. First page only (`page[size]=100`), sorted newest first locally                                | read              |
+| `GET /programs/{handle}/custom_fields`                    | Custom report fields in the program facts, fetched only when the program has required custom fields                     | read              |
 | `GET /me/reports`                                         | Reports inbox and change notifications                                                                                  | read              |
 | `GET /reports/{id}`                                       | Report detail and activity timeline                                                                                     | read              |
 | `POST /reports`                                           | Direct submission                                                                                                       | write             |
@@ -37,7 +41,8 @@ and honour `Retry-After`. `POST` requests are never retried after a 5xx, because
 have acted on them.
 
 Every endpoint has tests against a mock server covering the success path and the 401, 403, 404,
-422, 429 and 5xx responses. No test calls the live API.
+422, 429 and 5xx responses (for the bounty table, 404 is the success path for "no table"). No
+test calls the live API.
 
 ## Linked out to hackerone.com
 

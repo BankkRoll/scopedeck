@@ -1,8 +1,10 @@
+use serde::de::{DeserializeOwned, Deserializer};
 use serde::{Deserialize, Serialize};
 
+use super::attachments::{Attachment, AttachmentAttributes};
 use super::client::{self, ApiClient, Query};
 use super::error::ApiError;
-use super::jsonapi::{Document, Resource};
+use super::jsonapi::{Document, Many, Resource, null_as_empty};
 use super::rate_limit::Bucket;
 
 const PAGE_SIZE: &str = "100";
@@ -33,6 +35,165 @@ pub(crate) struct Program {
     pub open_scope: Option<bool>,
     pub fast_payments: Option<bool>,
     pub gold_standard_safe_harbor: Option<bool>,
+    // NOTE: The fields below come from the program detail endpoint and are missing from cached
+    // bodies written by older versions, hence the serde defaults. `None` means "not known".
+    #[serde(default)]
+    pub submission_requirements: Option<SubmissionRequirements>,
+    #[serde(default)]
+    pub submission_eligibility: Option<SubmissionEligibility>,
+    #[serde(default)]
+    pub has_required_custom_fields: Option<bool>,
+    #[serde(default)]
+    pub critical_submissions_enabled: Option<bool>,
+    #[serde(default)]
+    pub credentials_available: Option<bool>,
+    #[serde(default)]
+    pub credential_instructions: Option<String>,
+    #[serde(default)]
+    pub introduction: Option<String>,
+    #[serde(default)]
+    pub disclosure_declaration: Option<String>,
+    #[serde(default)]
+    pub contact_email: Option<String>,
+    #[serde(default)]
+    pub ai_safe_harbor: Option<bool>,
+    #[serde(default)]
+    pub gateway: Option<bool>,
+    #[serde(default)]
+    pub platform_standards_exclusions: Option<Vec<StandardsExclusion>>,
+    #[serde(default)]
+    pub exemplary_standards_exclusions: Option<Vec<StandardsExclusion>>,
+    /// Files the program attaches to its policy (`relationships.attachments`).
+    #[serde(default)]
+    pub attachments: Option<Vec<Attachment>>,
+}
+
+impl Program {
+    /// Fills fields the list endpoint may omit from an earlier copy of the same program, so a
+    /// list refresh does not erase what the last detail sync learned.
+    pub(crate) fn keep_known_from(&mut self, previous: Program) {
+        macro_rules! keep {
+            ($($field:ident),+ $(,)?) => {
+                $(if self.$field.is_none() { self.$field = previous.$field; })+
+            };
+        }
+        keep!(
+            submission_requirements,
+            submission_eligibility,
+            has_required_custom_fields,
+            critical_submissions_enabled,
+            credentials_available,
+            credential_instructions,
+            introduction,
+            disclosure_declaration,
+            contact_email,
+            ai_safe_harbor,
+            gateway,
+            platform_standards_exclusions,
+            exemplary_standards_exclusions,
+            attachments,
+        );
+    }
+}
+
+/// What a program asks of every submission (`attributes.submission_requirements`).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SubmissionRequirements {
+    /// Allowed severity methods, such as `cvss_4_0`, `cvss_3_1`, `cvss_3_0_hackerone` and
+    /// `manual`. Unknown values are kept as sent.
+    #[serde(default)]
+    pub severity_calculation_methods: Vec<String>,
+    #[serde(default)]
+    pub asset_required: Option<bool>,
+    #[serde(default)]
+    pub weakness_required: Option<bool>,
+    /// Minimum signal to report; can be negative.
+    #[serde(default)]
+    pub signal_requirement: Option<f64>,
+}
+
+/// Whether the signed-in hacker may report to the program now (`attributes.submission_eligibility`).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SubmissionEligibility {
+    #[serde(default)]
+    pub identity_verification_needed: Option<bool>,
+    #[serde(default)]
+    pub remaining_trial_reports: Option<i64>,
+    #[serde(default)]
+    pub subject_to_signal_requirement: Option<bool>,
+    #[serde(default)]
+    pub trial_reports_exhausted_reason: Option<String>,
+}
+
+/// A platform or exemplary standard the program opts out of, with its stated reason.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct StandardsExclusion {
+    #[serde(default)]
+    pub platform_standard: Option<String>,
+    #[serde(default)]
+    pub justification: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawSubmissionRequirements {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    severity_calculation_methods: Vec<String>,
+    #[serde(default)]
+    asset_required: Option<bool>,
+    #[serde(default)]
+    weakness_required: Option<bool>,
+    #[serde(default)]
+    signal_requirement: Option<f64>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawSubmissionEligibility {
+    #[serde(default)]
+    identity_verification_needed: Option<bool>,
+    #[serde(default)]
+    remaining_trial_reports: Option<i64>,
+    #[serde(default)]
+    subject_to_signal_requirement: Option<bool>,
+    #[serde(default)]
+    trial_reports_exhausted_reason: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawStandardsExclusion {
+    #[serde(default)]
+    platform_standard: Option<String>,
+    #[serde(default)]
+    justification: Option<String>,
+}
+
+/// Decodes an optional attribute, treating a value of an unexpected shape as absent. These
+/// attributes are undocumented, so a change to one must not make the whole program unreadable.
+fn lenient<'de, D: Deserializer<'de>, T: DeserializeOwned>(deserializer: D) -> Result<Option<T>, D::Error> {
+    let value = Option::<serde_json::Value>::deserialize(deserializer)?;
+    Ok(value.filter(|value| !value.is_null()).and_then(|value| serde_json::from_value(value).ok()))
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct ProgramRelationships {
+    #[serde(default, deserialize_with = "lenient")]
+    attachments: Option<Many<Resource<AttachmentAttributes>>>,
+}
+
+type ProgramResource = Resource<ProgramAttributes, ProgramRelationships>;
+
+fn standards_exclusions(raw: Option<Vec<RawStandardsExclusion>>) -> Option<Vec<StandardsExclusion>> {
+    raw.map(|items| {
+        items
+            .into_iter()
+            .map(|item| StandardsExclusion {
+                platform_standard: item.platform_standard,
+                justification: item.justification,
+            })
+            .collect()
+    })
 }
 
 #[derive(Debug, Deserialize)]
@@ -57,10 +218,36 @@ struct ProgramAttributes {
     open_scope: Option<bool>,
     fast_payments: Option<bool>,
     gold_standard_safe_harbor: Option<bool>,
+    #[serde(default, deserialize_with = "lenient")]
+    submission_requirements: Option<RawSubmissionRequirements>,
+    #[serde(default, deserialize_with = "lenient")]
+    submission_eligibility: Option<RawSubmissionEligibility>,
+    #[serde(default, deserialize_with = "lenient")]
+    has_required_custom_fields: Option<bool>,
+    #[serde(default, deserialize_with = "lenient")]
+    critical_submissions_enabled: Option<bool>,
+    #[serde(default, deserialize_with = "lenient")]
+    credentials_available: Option<bool>,
+    #[serde(default, deserialize_with = "lenient")]
+    credential_instructions: Option<String>,
+    #[serde(default, deserialize_with = "lenient")]
+    introduction: Option<String>,
+    #[serde(default, deserialize_with = "lenient")]
+    disclosure_declaration: Option<String>,
+    #[serde(default, deserialize_with = "lenient")]
+    contact_email: Option<String>,
+    #[serde(default, deserialize_with = "lenient")]
+    ai_safe_harbor: Option<bool>,
+    #[serde(default, deserialize_with = "lenient")]
+    gateway: Option<bool>,
+    #[serde(default, deserialize_with = "lenient")]
+    platform_standards_exclusions: Option<Vec<RawStandardsExclusion>>,
+    #[serde(default, deserialize_with = "lenient")]
+    exemplary_standards_exclusions: Option<Vec<RawStandardsExclusion>>,
 }
 
-impl From<Resource<ProgramAttributes>> for Program {
-    fn from(resource: Resource<ProgramAttributes>) -> Self {
+impl From<ProgramResource> for Program {
+    fn from(resource: ProgramResource) -> Self {
         let a = resource.attributes;
         Self {
             id: resource.id,
@@ -83,6 +270,33 @@ impl From<Resource<ProgramAttributes>> for Program {
             open_scope: a.open_scope,
             fast_payments: a.fast_payments,
             gold_standard_safe_harbor: a.gold_standard_safe_harbor,
+            submission_requirements: a.submission_requirements.map(|r| SubmissionRequirements {
+                severity_calculation_methods: r.severity_calculation_methods,
+                asset_required: r.asset_required,
+                weakness_required: r.weakness_required,
+                signal_requirement: r.signal_requirement,
+            }),
+            submission_eligibility: a.submission_eligibility.map(|e| SubmissionEligibility {
+                identity_verification_needed: e.identity_verification_needed,
+                remaining_trial_reports: e.remaining_trial_reports,
+                subject_to_signal_requirement: e.subject_to_signal_requirement,
+                trial_reports_exhausted_reason: e.trial_reports_exhausted_reason,
+            }),
+            has_required_custom_fields: a.has_required_custom_fields,
+            critical_submissions_enabled: a.critical_submissions_enabled,
+            credentials_available: a.credentials_available,
+            credential_instructions: a.credential_instructions,
+            introduction: a.introduction,
+            disclosure_declaration: a.disclosure_declaration,
+            contact_email: a.contact_email,
+            ai_safe_harbor: a.ai_safe_harbor,
+            gateway: a.gateway,
+            platform_standards_exclusions: standards_exclusions(a.platform_standards_exclusions),
+            exemplary_standards_exclusions: standards_exclusions(a.exemplary_standards_exclusions),
+            attachments: resource
+                .relationships
+                .attachments
+                .map(|many| many.data.into_iter().map(Attachment::from).collect()),
         }
     }
 }
@@ -206,7 +420,7 @@ fn paged() -> Query {
 }
 
 pub(crate) async fn list(client: &ApiClient) -> Result<Vec<Program>, ApiError> {
-    let resources: Vec<Resource<ProgramAttributes>> =
+    let resources: Vec<ProgramResource> =
         client.get_all(client.endpoint(&["programs"]), &paged(), Bucket::Read).await?;
     Ok(resources.into_iter().map(Program::from).collect())
 }
@@ -229,7 +443,7 @@ pub(crate) async fn get(client: &ApiClient, handle: &str) -> Result<Program, Api
         }
         other => other,
     };
-    let resource: Resource<ProgramAttributes> = client::decode_value(&path, resource)?;
+    let resource: ProgramResource = client::decode_value(&path, resource)?;
     Ok(resource.into())
 }
 
@@ -360,6 +574,113 @@ mod tests {
             .await;
         let program = get(&client_for(&server), "acme").await.unwrap();
         assert_eq!(program.policy.as_deref(), Some("# Policy"));
+    }
+
+    fn detail_json() -> serde_json::Value {
+        let mut program = program_json();
+        let attributes = program["attributes"].as_object_mut().unwrap();
+        attributes.insert(
+            "submission_requirements".into(),
+            json!({
+                "signal_requirement": -10, "asset_required": true, "weakness_required": false,
+                "severity_calculation_methods": ["cvss_4_0", "cvss_9_9", "manual"]
+            }),
+        );
+        attributes.insert(
+            "submission_eligibility".into(),
+            json!({
+                "identity_verification_needed": true, "subject_to_signal_requirement": false,
+                "remaining_trial_reports": 2, "trial_reports_exhausted_reason": null
+            }),
+        );
+        attributes.insert("has_required_custom_fields".into(), json!(true));
+        attributes.insert("disclosure_declaration".into(), json!("Standard"));
+        attributes.insert("contact_email".into(), json!(""));
+        attributes.insert(
+            "platform_standards_exclusions".into(),
+            json!([{ "platform_standard": "Out-of-scope domains", "justification": "Legacy" }]),
+        );
+        program["relationships"]["attachments"] = json!({ "data": [{
+            "id": "285265", "type": "attachment",
+            "attributes": { "file_name": "rules.pdf", "content_type": "application/pdf", "file_size": 10,
+                            "expiring_url": "https://files/rules.pdf", "created_at": null }
+        }] });
+        program
+    }
+
+    #[tokio::test]
+    async fn parses_submission_requirements_and_detail_attributes() {
+        let server = MockServer::start().await;
+        Mock::given(path("/v1/hackers/programs/acme"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(detail_json()))
+            .mount(&server)
+            .await;
+        let program = get(&client_for(&server), "acme").await.unwrap();
+        let requirements = program.submission_requirements.unwrap();
+        assert_eq!(requirements.severity_calculation_methods, ["cvss_4_0", "cvss_9_9", "manual"]);
+        assert_eq!(requirements.asset_required, Some(true));
+        assert_eq!(requirements.weakness_required, Some(false));
+        assert_eq!(requirements.signal_requirement, Some(-10.0));
+        let eligibility = program.submission_eligibility.unwrap();
+        assert_eq!(eligibility.identity_verification_needed, Some(true));
+        assert_eq!(eligibility.remaining_trial_reports, Some(2));
+        assert_eq!(program.has_required_custom_fields, Some(true));
+        assert_eq!(program.contact_email.as_deref(), Some(""));
+        assert_eq!(
+            program.platform_standards_exclusions.unwrap()[0].platform_standard.as_deref(),
+            Some("Out-of-scope domains")
+        );
+        assert_eq!(program.attachments.unwrap()[0].file_name, "rules.pdf");
+    }
+
+    #[tokio::test]
+    async fn absent_or_malformed_detail_attributes_are_unknown() {
+        let server = MockServer::start().await;
+        let mut malformed = program_json();
+        malformed["attributes"]["submission_requirements"] = json!("cvss");
+        malformed["attributes"]["submission_eligibility"] = json!(null);
+        Mock::given(path("/v1/hackers/programs/odd"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(malformed))
+            .mount(&server)
+            .await;
+        Mock::given(path("/v1/hackers/programs/acme"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(program_json()))
+            .mount(&server)
+            .await;
+        let client = client_for(&server);
+        for handle in ["acme", "odd"] {
+            let program = get(&client, handle).await.unwrap();
+            assert!(program.submission_requirements.is_none());
+            assert!(program.submission_eligibility.is_none());
+            assert!(program.attachments.is_none());
+        }
+    }
+
+    #[test]
+    fn cached_bodies_without_new_fields_still_load() {
+        let old = json!({
+            "id": "9", "handle": "acme", "name": "Acme", "currency": null, "policy": null,
+            "profilePicture": null, "submissionState": "open", "state": null, "triageActive": null,
+            "startedAcceptingAt": null, "numberOfReportsForUser": null, "numberOfValidReportsForUser": null,
+            "bountyEarnedForUser": null, "lastInvitationAcceptedAtForUser": null, "bookmarked": null,
+            "allowsBountySplitting": null, "offersBounties": null, "openScope": null, "fastPayments": null,
+            "goldStandardSafeHarbor": null
+        });
+        let program: Program = serde_json::from_value(old).unwrap();
+        assert!(program.submission_requirements.is_none());
+        let round_trip: Program = serde_json::from_value(serde_json::to_value(&program).unwrap()).unwrap();
+        assert_eq!(round_trip, program);
+    }
+
+    #[test]
+    fn list_refresh_keeps_detail_only_fields() {
+        let resource: ProgramResource = serde_json::from_value(detail_json()).unwrap();
+        let detailed = Program::from(resource);
+        let resource: ProgramResource = serde_json::from_value(program_json()).unwrap();
+        let mut listed = Program::from(resource);
+        listed.keep_known_from(detailed.clone());
+        assert_eq!(listed.submission_requirements, detailed.submission_requirements);
+        assert_eq!(listed.attachments, detailed.attachments);
     }
 
     #[tokio::test]

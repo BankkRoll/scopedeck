@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
@@ -47,6 +49,19 @@ pub(crate) fn scope_resource(handle: &str) -> String {
 
 pub(crate) fn replace_all(conn: &mut Connection, programs: &[Program]) -> Result<(), CacheError> {
     let tx = conn.transaction()?;
+    let known: Vec<Program> = read_bodies(&tx, "SELECT body FROM programs", [])?;
+    let mut previous: HashMap<String, Program> =
+        known.into_iter().map(|program| (program.handle.clone(), program)).collect();
+    let programs: Vec<Program> = programs
+        .iter()
+        .cloned()
+        .map(|mut program| {
+            if let Some(known) = previous.remove(&program.handle) {
+                program.keep_known_from(known);
+            }
+            program
+        })
+        .collect();
     tx.execute("DELETE FROM programs", [])?;
     {
         let mut insert =
@@ -273,6 +288,7 @@ pub(crate) fn detail(conn: &Connection, handle: &str) -> Result<ProgramDetail, C
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::api::programs::SubmissionRequirements;
     use crate::cache::Cache;
 
     fn scope(id: &str, updated: &str) -> StructuredScope {
@@ -332,5 +348,28 @@ mod tests {
         let loaded = cache.with(|conn| detail(conn, "acme")).unwrap();
         assert_eq!(loaded.report_intents, IntentSupport::Unsupported);
         assert!(loaded.program.is_none());
+    }
+
+    #[test]
+    fn list_refresh_keeps_requirements_from_the_detail_sync() {
+        let listed: Program = serde_json::from_value(serde_json::json!({
+            "id": "9", "handle": "acme", "name": "Acme", "currency": null, "policy": null,
+            "profilePicture": null, "submissionState": "open", "state": null, "triageActive": null,
+            "startedAcceptingAt": null, "numberOfReportsForUser": null, "numberOfValidReportsForUser": null,
+            "bountyEarnedForUser": null, "lastInvitationAcceptedAtForUser": null, "bookmarked": null,
+            "allowsBountySplitting": null, "offersBounties": null, "openScope": null, "fastPayments": null,
+            "goldStandardSafeHarbor": null
+        }))
+        .unwrap();
+        let mut detailed = listed.clone();
+        detailed.submission_requirements = Some(SubmissionRequirements {
+            severity_calculation_methods: vec!["cvss_4_0".into(), "manual".into()],
+            ..SubmissionRequirements::default()
+        });
+        let cache = Cache::in_memory().unwrap();
+        cache.with(|conn| upsert(conn, &detailed)).unwrap();
+        cache.with(|conn| replace_all(conn, std::slice::from_ref(&listed))).unwrap();
+        let loaded = cache.with(|conn| detail(conn, "acme")).unwrap();
+        assert_eq!(loaded.program.unwrap().program.submission_requirements, detailed.submission_requirements);
     }
 }

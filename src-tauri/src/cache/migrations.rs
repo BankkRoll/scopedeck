@@ -131,6 +131,14 @@ CREATE TABLE profile (
     body TEXT NOT NULL
 );
 ",
+    r"
+CREATE TABLE program_extras (
+    program_handle TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    body TEXT NOT NULL,
+    PRIMARY KEY (program_handle, kind)
+);
+",
 ];
 
 pub(crate) fn run(conn: &mut Connection) -> rusqlite::Result<()> {

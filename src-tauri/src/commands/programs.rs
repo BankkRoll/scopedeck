@@ -11,7 +11,7 @@ use crate::sync;
 const MAX_SEARCH_RESULTS: u32 = 50;
 const MAX_NOTE_CHARS: usize = 100_000;
 
-fn valid_handle(handle: &str) -> CommandResult<&str> {
+pub(crate) fn valid_handle(handle: &str) -> CommandResult<&str> {
     let trimmed = handle.trim();
     let well_formed = !trimmed.is_empty()
         && trimmed.len() <= 100
