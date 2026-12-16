@@ -13,14 +13,17 @@
  * description, attachments need the report intent path, and custom fields are left to the
  * website's own form.
  */
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Check, Circle, CircleAlert, Paperclip, Sparkles, X } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { describeError, toAppError } from "@/ipc/errors";
+import { profileCached } from "@/ipc/profile";
+import type { StructuredScope } from "@/ipc/programs";
 import { draftAttachmentRemove, draftAttachmentsPick, draftDelete } from "@/ipc/workspace";
 import { Markdown } from "@/components/markdown";
+import { ExternalLink } from "@/components/external-link";
 import { MarkdownEditor } from "@/components/markdown-editor";
 import { ProgramAvatar } from "@/components/program-avatar";
 import { ErrorNotice, PageHeader } from "@/components/status";
@@ -32,6 +35,8 @@ import {
   TITLE_LIMIT,
   attentionRequired,
   canSubmit,
+  programNotices,
+  programRules,
   submissionPath,
   toNewReport,
   validateDraft,
@@ -39,7 +44,7 @@ import {
   type ComposerProblem,
   type SeverityChoice,
 } from "@/domain/composer-validation";
-import { baseScore, parseVector } from "@/domain/cvss";
+import type { AssetRequirements } from "@/domain/cvss";
 import { extractCvssVector, removeCvssSection, upsertCvssSection } from "@/domain/cvss-section";
 import type { AssistantProgramContext } from "@/domain/ai-prompts";
 import { hackerOne } from "@/domain/deep-links";
@@ -47,16 +52,25 @@ import { draftQuality, hasPlaceholders, type DraftQuality } from "@/domain/draft
 import { assetTypeLabel, formatBytes, formatRelative } from "@/domain/format";
 import { intentDescription } from "@/domain/intent-description";
 import { groupByAssetType, submittableScopes } from "@/domain/scope-eligibility";
+import {
+  allowedMethods,
+  convertVector,
+  initialMethod,
+  scoreVector,
+  vectorMethod,
+  type SeverityMethod,
+} from "@/domain/severity-method";
 import { cn } from "@/lib/cn";
 import { MOD_LABEL } from "@/features/shell/shortcuts";
 import { usePrograms, useProgram } from "@/features/programs/use-programs";
+import { BountyRange } from "@/features/programs/bounty-range";
 import { queryKeys } from "@/query/keys";
 import { AssistantSheet } from "./assistant-sheet";
 import { DraftsDialog } from "./drafts-dialog";
 import { Callout, FormStep } from "./form-step";
 import { ImportDialog } from "./import-dialog";
 import { ReviewFields } from "./review-step";
-import { SeverityFields, type SeverityMethod } from "./severity-step";
+import { SeverityFields } from "./severity-step";
 import { SubmitDialog, type SubmitPlan } from "./submit-dialog";
 import { TemplatePicker } from "./template-step";
 import { TemplatesDialog } from "./templates-dialog";
@@ -212,6 +226,20 @@ function PocField({
   );
 }
 
+function websiteFormUrl(handle: string): string {
+  return `${hackerOne.program(handle)}/reports/new?type=team&report_type=vulnerability`;
+}
+
+function assetRequirements(scope: StructuredScope | undefined): AssetRequirements | null {
+  return scope
+    ? {
+        confidentiality: scope.confidentialityRequirement,
+        integrity: scope.integrityRequirement,
+        availability: scope.availabilityRequirement,
+      }
+    : null;
+}
+
 // -----------------------------------------------------------------------------
 // Page
 // -----------------------------------------------------------------------------
@@ -317,12 +345,27 @@ function Composer({ draftId, initialProgram, onCreated }: ComposerProps) {
   }, [draft.id, draftId, onCreated]);
 
   const detail = program.data;
+  // Only the cached profile is read: the signal notice is a hint, not worth a sync of its own.
+  const profile = useQuery({
+    queryKey: queryKeys.profile.cached,
+    queryFn: profileCached,
+    staleTime: Infinity,
+  });
   const context = useMemo(
     () =>
       detail
-        ? { scopes: detail.scopes, weaknesses: detail.weaknesses, exclusions: detail.exclusions }
+        ? {
+            scopes: detail.scopes,
+            weaknesses: detail.weaknesses,
+            exclusions: detail.exclusions,
+            rules: programRules(detail.program),
+          }
         : { scopes: [], weaknesses: [], exclusions: [] },
     [detail],
+  );
+  const notices = useMemo(
+    () => programNotices(detail?.program, profile.data?.data?.signal ?? null),
+    [detail?.program, profile.data],
   );
   const problems = useMemo(
     () => validateDraft(content, context, { severity: severityChoice }),
@@ -380,12 +423,34 @@ function Composer({ draftId, initialProgram, onCreated }: ComposerProps) {
     () => extractCvssVector(content.vulnerabilityInformation),
     [content.vulnerabilityInformation],
   );
-  const cvss = useMemo(() => {
-    const metrics = cvssVector ? parseVector(cvssVector) : null;
-    return cvssVector && metrics ? { vector: cvssVector, score: baseScore(metrics) } : null;
-  }, [cvssVector]);
+  const methods = useMemo(() => allowedMethods(detail?.program?.submissionRequirements), [detail?.program]);
+  const cvss = useMemo(
+    () => (cvssVector ? scoreVector(cvssVector, assetRequirements(selectedScope)) : null),
+    [cvssVector, selectedScope],
+  );
   const method: SeverityMethod =
-    severityMethod ?? (cvssVector || content.severityRating === null ? "cvss_3_1" : "manual");
+    severityMethod && methods.includes(severityMethod)
+      ? severityMethod
+      : initialMethod({ vector: cvssVector, rated: content.severityRating !== null, allowed: methods });
+
+  /**
+   * Switching method keeps the rating unless the vector carries over: CVSS 3.0 and 3.1 share
+   * their base metrics, so the vector is rewritten and rescored; otherwise the old section goes.
+   */
+  const changeMethod = (next: SeverityMethod) => {
+    setSeverityMethod(next);
+    if (!cvssVector || vectorMethod(cvssVector) === next) return;
+    const converted = next === "manual" ? null : convertVector(cvssVector, next);
+    const scored = converted ? scoreVector(converted, assetRequirements(selectedScope)) : null;
+    update(
+      converted && scored
+        ? {
+            severityRating: scored.rating,
+            vulnerabilityInformation: upsertCvssSection(content.vulnerabilityInformation, converted),
+          }
+        : { vulnerabilityInformation: removeCvssSection(content.vulnerabilityInformation) },
+    );
+  };
   const path = detail
     ? submissionPath({ attachmentCount: draft.attachments.length, intentSupport: detail.reportIntents })
     : "direct";
@@ -615,6 +680,19 @@ function Composer({ draftId, initialProgram, onCreated }: ComposerProps) {
               {problemFor("programHandle") ? (
                 <p className="text-[13px] text-danger">{problemFor("programHandle")}</p>
               ) : null}
+              {notices.map((notice) => (
+                <Callout key={notice.id} tone={notice.tone} title={notice.title}>
+                  {notice.body}
+                  {notice.id === "custom-fields" && content.programHandle ? (
+                    <>
+                      {" "}
+                      <ExternalLink href={websiteFormUrl(content.programHandle)}>
+                        Open the program's report form
+                      </ExternalLink>
+                    </>
+                  ) : null}
+                </Callout>
+              ))}
             </FormStep>
 
             {hasScope ? (
@@ -637,7 +715,13 @@ function Composer({ draftId, initialProgram, onCreated }: ComposerProps) {
                   options={assetOptions}
                   className="max-w-md"
                   onChange={(structuredScopeId) => {
-                    update({ structuredScopeId });
+                    const scope = detail?.scopes.find((candidate) => candidate.id === structuredScopeId);
+                    // HackerOne's CVSS 3.0 score depends on the asset, so the rating follows it.
+                    const rescored =
+                      cvssVector && vectorMethod(cvssVector) === "cvss_3_0_hackerone"
+                        ? scoreVector(cvssVector, assetRequirements(scope))
+                        : null;
+                    update({ structuredScopeId, ...(rescored ? { severityRating: rescored.rating } : {}) });
                   }}
                 />
                 {problemFor("structuredScopeId") ? (
@@ -760,6 +844,7 @@ function Composer({ draftId, initialProgram, onCreated }: ComposerProps) {
               <SeverityFields
                 choice={severityChoice}
                 method={method}
+                methods={methods}
                 rating={content.severityRating}
                 cvssVector={cvssVector}
                 scope={selectedScope}
@@ -773,7 +858,7 @@ function Composer({ draftId, initialProgram, onCreated }: ComposerProps) {
                     });
                   }
                 }}
-                onMethodChange={setSeverityMethod}
+                onMethodChange={changeMethod}
                 onRatingChange={(severityRating) => {
                   update({
                     severityRating,
@@ -787,6 +872,14 @@ function Composer({ draftId, initialProgram, onCreated }: ComposerProps) {
                   });
                 }}
               />
+              {content.programHandle && offersBounties && selectedScope?.eligibleForBounty !== false ? (
+                <BountyRange
+                  handle={content.programHandle}
+                  scopeId={content.structuredScopeId}
+                  rating={content.severityRating}
+                  className="mt-3 block"
+                />
+              ) : null}
             </FormStep>
 
             <FormStep
@@ -953,11 +1046,7 @@ function Composer({ draftId, initialProgram, onCreated }: ComposerProps) {
                   update({ acknowledgedExclusions });
                 }}
                 path={path}
-                websiteFormUrl={
-                  content.programHandle
-                    ? `${hackerOne.program(content.programHandle)}/reports/new?type=team&report_type=vulnerability`
-                    : null
-                }
+                websiteFormUrl={content.programHandle ? websiteFormUrl(content.programHandle) : null}
               >
                 <div className="flex items-center justify-end gap-3">
                   {attempted && blocking.length > 0 ? (

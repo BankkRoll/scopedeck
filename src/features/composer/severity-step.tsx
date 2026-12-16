@@ -4,16 +4,15 @@ import { CvssCalculator } from "@/components/cvss-calculator";
 import { Select } from "@/components/ui/select";
 import { SEVERITY_ORDER, exceedsMaxSeverity, type SeverityChoice } from "@/domain/composer-validation";
 import { humanize } from "@/domain/format";
+import {
+  METHOD_VERSION,
+  SEVERITY_METHODS,
+  convertVector,
+  scoreVector,
+  type SeverityMethod,
+} from "@/domain/severity-method";
 import { cn } from "@/lib/cn";
 import { Callout } from "./form-step";
-
-/** How the hacker rates severity. hackerone.com also offers CVSS 4.0, which the app cannot score. */
-export type SeverityMethod = "cvss_3_1" | "manual";
-
-const METHOD_OPTIONS = [
-  { value: "cvss_3_1", label: "CVSS 3.1" },
-  { value: "manual", label: "Manual" },
-] as const;
 
 const SEVERITY_DOT: Record<SeverityRating, string> = {
   none: "bg-sev-none",
@@ -27,8 +26,10 @@ const SEVERITY_DOT: Record<SeverityRating, string> = {
 export interface SeverityFieldsProps {
   choice: SeverityChoice;
   method: SeverityMethod;
+  /** The methods the program allows, in HackerOne's order. */
+  methods: readonly SeverityMethod[];
   rating: SeverityRating | null;
-  /** The vector recorded in the report body, when the CVSS method is used. */
+  /** The vector recorded in the report body, of any CVSS version. */
   cvssVector: string | null;
   /** The selected asset, whose maximum severity is surfaced. */
   scope: StructuredScope | undefined;
@@ -86,6 +87,7 @@ function ChoiceCard({
 export function SeverityFields({
   choice,
   method,
+  methods,
   rating,
   cvssVector,
   scope,
@@ -98,6 +100,14 @@ export function SeverityFields({
   const max = scope?.maxSeverity?.toLowerCase() ?? null;
   const capped = max !== null && max !== "critical";
   const exceeded = exceedsMaxSeverity(rating, max);
+  const methodOptions = SEVERITY_METHODS.filter((option) => methods.includes(option.value));
+  const requirements = scope
+    ? {
+        confidentiality: scope.confidentialityRequirement,
+        integrity: scope.integrityRequirement,
+        availability: scope.availabilityRequirement,
+      }
+    : null;
 
   return (
     <div className="flex flex-col gap-3">
@@ -139,9 +149,9 @@ export function SeverityFields({
             <Select
               id={`${focusId}-method`}
               value={method}
-              options={METHOD_OPTIONS}
+              options={methodOptions}
               onValueChange={onMethodChange}
-              className="w-40"
+              className="w-48"
             />
           </div>
           {method === "manual" ? (
@@ -164,9 +174,22 @@ export function SeverityFields({
             </div>
           ) : (
             <>
+              {method === "cvss_4_0" ? (
+                <p className="text-[13px] text-faint">
+                  Base metrics. Threat, environmental and supplemental metrics are left unset.
+                </p>
+              ) : null}
+              {method === "cvss_3_0_hackerone" ? <HackerOne30Note scope={scope} /> : null}
               <CvssCalculator
+                key={method}
                 layout="grid"
-                value={cvssVector}
+                version={METHOD_VERSION[method]}
+                value={cvssVector ? convertVector(cvssVector, method) : null}
+                score={
+                  method === "cvss_3_0_hackerone"
+                    ? (vector) => scoreVector(vector, requirements)?.score ?? 0
+                    : undefined
+                }
                 onChange={(vector, _score, severity) => {
                   onCvssChange(vector, severity);
                 }}
@@ -180,5 +203,36 @@ export function SeverityFields({
         </div>
       ) : null}
     </div>
+  );
+}
+
+const REQUIREMENT_LABEL: Record<string, string> = {
+  none: "None",
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+};
+
+function requirementLabel(value: string | null): string {
+  return REQUIREMENT_LABEL[value?.trim().toLowerCase() ?? ""] ?? "Not defined";
+}
+
+/** Explains which asset requirements HackerOne's CVSS 3.0 folds into the score. */
+function HackerOne30Note({ scope }: { scope: StructuredScope | undefined }) {
+  if (!scope) {
+    return (
+      <p className="text-[13px] text-faint">
+        HackerOne's CVSS 3.0 applies the asset's confidentiality, integrity and availability requirements.
+        With no asset selected, this is the base score.
+      </p>
+    );
+  }
+  return (
+    <p className="text-[13px] text-faint">
+      HackerOne's CVSS 3.0 applies {scope.assetIdentifier}'s requirements: confidentiality{" "}
+      {requirementLabel(scope.confidentialityRequirement)}, integrity{" "}
+      {requirementLabel(scope.integrityRequirement)}, availability{" "}
+      {requirementLabel(scope.availabilityRequirement)}.
+    </p>
   );
 }

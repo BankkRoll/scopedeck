@@ -100,6 +100,18 @@ cached data on screen with an inline error.
 Scope syncs are incremental (`filter[updated_at__gt]` since the last sync) with a full refresh
 every six hours to pick up deletions. Assets that changed in the latest sync get a "new" badge.
 
+The program page's secondary resources (bounty table, updates, policy versions and custom
+fields) are fetched lazily, one program at a time, and never as part of a list or background
+sync. Each is stored as one JSON body per program in `program_extras` and uses the same
+`*_cached` / `*_sync` pair, but the hook passes `freshFor` so a sync only runs when the stored
+copy is older than its window: six hours for the bounty table, policy versions and custom
+fields, one hour for updates. That window counts the `syncedAt` stored in SQLite, so restarting
+the app does not refetch. Updates load with the page so the tab can show an unread dot; policy
+versions load with the default Policy tab for the "policy changed" notice; the bounty table loads
+only when the Rewards tab (or a `BountyRange`) is shown, and never for programs without bounties;
+custom fields load only for programs that report `has_required_custom_fields`. A cold visit costs
+at most four reads, a warm one none. Paginated lists stop after the first page.
+
 ## Submitting a report
 
 The composer follows the steps of the report form on hackerone.com, in the same order and with
@@ -107,9 +119,25 @@ the same required fields: asset, template, weakness, severity, then title, descr
 Submitting without an asset, without a rating when severity was chosen, or with a rating above the
 asset's maximum raises the same "attention required" prompts as the website, and they need a
 reputation acknowledgement before the review can be confirmed. The Hacker API accepts a severity
-rating but not a CVSS vector, so the vector is written into the description under a CVSS heading.
-Custom fields are not part of the API, so the review step links to the program's form on
-hackerone.com for anything the API cannot carry.
+rating but not a CVSS vector, so the vector is written into the description under a CVSS heading,
+with its own version prefix (`CVSS:4.0`, `CVSS:3.1` or `CVSS:3.0`).
+
+The severity methods come from the program's `submission_requirements`, which only the program
+detail endpoint returns, so a list refresh keeps the values the last detail sync stored. The method
+select lists the allowed methods in the website's order (CVSS 4.0, CVSS 3.1, CVSS 3.0 HackerOne,
+Manual) and starts on the first; before the program has been synced in detail it offers 4.0, 3.1
+and Manual. CVSS 4.0 scores the base metrics with the [`cvss4`](https://www.npmjs.com/package/cvss4)
+package, which matches FIRST's reference calculator on every base vector. HackerOne's CVSS 3.0 is
+the CVSS 3.0 environmental score with the selected asset's confidentiality, integrity and
+availability requirements as CR, IR and AR (HackerOne adds a `none` requirement weighted 0), so the
+rating follows the asset. Switching between 3.0 and 3.1 keeps the metrics; any other switch removes
+the CVSS section and keeps the rating. The draft stores no method: it is read back from the
+vector's prefix.
+
+The program's other requirements apply too: a required asset or weakness blocks submission, as do
+pending identity verification and exhausted trial reports. A signal below the program's minimum
+and required custom fields are notices on the program step. Custom fields are not part of the API,
+so the review step links to the program's form on hackerone.com for anything the API cannot carry.
 
 The composer supports two paths. Which one is offered depends on the program, and the app
 remembers when a program rejects intents.

@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
+import type { Program } from "@/ipc/programs";
 import type { DraftContent } from "@/ipc/workspace";
 import { scope, weakness } from "@/testing/fixtures";
 import {
   TITLE_LIMIT,
   attentionRequired,
   canSubmit,
+  NO_PROGRAM_RULES,
   exceedsMaxSeverity,
+  programNotices,
+  programRules,
   submissionPath,
   toNewReport,
   validateDraft,
@@ -100,6 +104,158 @@ describe("validateDraft", () => {
   it("requires every scope exclusion to be acknowledged", () => {
     const problems = validateDraft({ ...complete, acknowledgedExclusions: ["e1"] }, context);
     expect(problems).toEqual([expect.objectContaining({ field: "acknowledgedExclusions", blocking: true })]);
+  });
+});
+
+describe("program rules", () => {
+  const rules = { ...NO_PROGRAM_RULES, assetRequired: true, weaknessRequired: true };
+
+  it("blocks a missing asset or weakness when the program requires them", () => {
+    const problems = validateDraft(
+      { ...complete, structuredScopeId: null, weaknessId: null },
+      { ...context, rules },
+    );
+    expect(problems).toEqual([
+      { field: "structuredScopeId", message: "Asset is required by this program.", blocking: true },
+      { field: "weaknessId", message: "Weakness is required by this program.", blocking: true },
+    ]);
+    expect(validateDraft(complete, { ...context, rules })).toEqual([]);
+    expect(
+      validateDraft({ ...complete, structuredScopeId: null }, { ...context, scopes: [], rules }).map(
+        (p) => p.field,
+      ),
+    ).toEqual([]);
+  });
+
+  it("blocks reporting while identity verification is pending or trial reports are used up", () => {
+    const identity = validateDraft(complete, {
+      ...context,
+      rules: { ...NO_PROGRAM_RULES, identityVerificationNeeded: true },
+    });
+    expect(identity).toEqual([expect.objectContaining({ field: "programHandle", blocking: true })]);
+    expect(identity[0]?.message).toContain("verify your identity");
+    const trial = validateDraft(complete, {
+      ...context,
+      rules: { ...NO_PROGRAM_RULES, trialReportsExhausted: true },
+    });
+    expect(trial).toEqual([expect.objectContaining({ field: "programHandle", blocking: true })]);
+  });
+});
+
+function program(overrides: Partial<Program> = {}): Program {
+  return {
+    id: "1",
+    handle: "acme",
+    name: "Acme",
+    currency: null,
+    policy: null,
+    profilePicture: null,
+    submissionState: "open",
+    state: null,
+    triageActive: null,
+    startedAcceptingAt: null,
+    numberOfReportsForUser: null,
+    numberOfValidReportsForUser: null,
+    bountyEarnedForUser: null,
+    lastInvitationAcceptedAtForUser: null,
+    bookmarked: null,
+    allowsBountySplitting: null,
+    offersBounties: null,
+    openScope: null,
+    fastPayments: null,
+    goldStandardSafeHarbor: null,
+    submissionRequirements: null,
+    submissionEligibility: null,
+    hasRequiredCustomFields: null,
+    criticalSubmissionsEnabled: null,
+    credentialsAvailable: null,
+    credentialInstructions: null,
+    introduction: null,
+    disclosureDeclaration: null,
+    contactEmail: null,
+    aiSafeHarbor: null,
+    gateway: null,
+    platformStandardsExclusions: null,
+    exemplaryStandardsExclusions: null,
+    attachments: null,
+    ...overrides,
+  };
+}
+
+const eligibility = {
+  identityVerificationNeeded: false,
+  remainingTrialReports: null,
+  subjectToSignalRequirement: false,
+  trialReportsExhaustedReason: null,
+};
+const requirements = {
+  severityCalculationMethods: ["manual"],
+  assetRequired: true,
+  weaknessRequired: null,
+  signalRequirement: 2,
+};
+
+describe("programRules", () => {
+  it("imposes nothing for unknown requirements", () => {
+    expect(programRules(null)).toEqual(NO_PROGRAM_RULES);
+    expect(programRules(program())).toEqual(NO_PROGRAM_RULES);
+  });
+
+  it("reads requirements and eligibility", () => {
+    const rules = programRules(
+      program({
+        submissionRequirements: requirements,
+        submissionEligibility: { ...eligibility, remainingTrialReports: 0 },
+      }),
+    );
+    expect(rules).toEqual({
+      assetRequired: true,
+      weaknessRequired: false,
+      identityVerificationNeeded: false,
+      trialReportsExhausted: true,
+    });
+  });
+});
+
+describe("programNotices", () => {
+  const ids = (p: Program, signal: number | null) => programNotices(p, signal).map((notice) => notice.id);
+
+  it("says nothing when every value is unknown or fine", () => {
+    expect(programNotices(null, 5)).toEqual([]);
+    expect(ids(program(), null)).toEqual([]);
+    expect(
+      ids(program({ submissionRequirements: requirements, submissionEligibility: eligibility }), 5),
+    ).toEqual([]);
+  });
+
+  it("compares the signal requirement only when the signal is known", () => {
+    const subject = { ...eligibility, subjectToSignalRequirement: true };
+    const p = program({ submissionRequirements: requirements, submissionEligibility: subject });
+    expect(programNotices(p, 1.5)).toEqual([
+      expect.objectContaining({
+        id: "signal",
+        title: "This program asks for signal 2 or higher; yours is 1.50.",
+      }),
+    ]);
+    expect(ids(p, null)).toEqual([]);
+    expect(
+      ids(program({ submissionRequirements: { ...requirements, signalRequirement: -10 } }), -12),
+    ).toEqual(["signal"]);
+  });
+
+  it("explains identity verification, trial reports and custom fields", () => {
+    const p = program({
+      hasRequiredCustomFields: true,
+      submissionEligibility: { ...eligibility, identityVerificationNeeded: true, remainingTrialReports: 2 },
+    });
+    expect(ids(p, null)).toEqual(["identity", "trial", "custom-fields"]);
+    expect(programNotices(p, null)[1]?.title).toBe("You have 2 trial reports left for this program");
+    const exhausted = program({
+      submissionEligibility: { ...eligibility, trialReportsExhaustedReason: "signal_too_low" },
+    });
+    expect(programNotices(exhausted, null)).toEqual([
+      expect.objectContaining({ id: "trial", tone: "danger", body: "Signal too low." }),
+    ]);
   });
 });
 

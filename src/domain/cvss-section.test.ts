@@ -19,8 +19,12 @@ describe("cvss section", () => {
     expect(next.match(/## CVSS/g)).toHaveLength(1);
   });
 
-  it("normalises 3.0 vectors and ignores invalid ones", () => {
-    expect(extractCvssVector("## CVSS\n\n`CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H`")).toBe(VECTOR);
+  it("keeps the vector's version and ignores invalid ones", () => {
+    const v30 = "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H";
+    const v40 = "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N";
+    expect(extractCvssVector(`## CVSS\n\n\`${v30}\``)).toBe(v30);
+    expect(extractCvssVector(`## CVSS\n\n\`${v40}/E:A\`\n`)).toBe(v40);
+    expect(extractCvssVector("## CVSS\n\n`AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H`")).toBe(VECTOR);
     expect(extractCvssVector("## CVSS\n\n`nonsense`")).toBeNull();
     expect(extractCvssVector("")).toBeNull();
   });

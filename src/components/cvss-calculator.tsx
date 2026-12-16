@@ -8,22 +8,97 @@ import {
   formatVector,
   parseVector,
   severityFor,
-  type CvssMetricKey,
+  type CvssMetricValue,
   type CvssMetrics,
 } from "@/domain/cvss";
+import {
+  CVSS4_METRICS,
+  CVSS4_METRIC_ORDER,
+  baseScore4,
+  formatVector4,
+  parseVector4,
+  type Cvss4Metrics,
+} from "@/domain/cvss4";
 import { Input } from "@/components/ui/field";
+
+/** A CVSS version the calculator can show. `3.0` writes `CVSS:3.0/` vectors with the v3 metrics. */
+export type CvssCalculatorVersion = "3.0" | "3.1" | "4.0";
 
 /** Props for {@link CvssCalculator}. */
 export interface CvssCalculatorProps {
-  /** The current CVSS vector, or `null` when none has been chosen. Invalid vectors are treated as `null`. */
+  /** Which version's base metrics to show. Defaults to 3.1. */
+  version?: CvssCalculatorVersion;
+  /** The current vector, or `null` when none has been chosen. Vectors of another version are treated as `null`. */
   value: string | null;
-  /** Called with a complete v3.1 vector whenever every base metric has a value. */
+  /** Scores a complete vector of this version. Defaults to the version's base score. */
+  score?: (vector: string) => number;
+  /** Called with a complete vector whenever every base metric has a value. */
   onChange: (vector: string, score: number, severity: SeverityRating) => void;
   /** `stack` (default) suits a narrow sidebar; `grid` lays the metrics out in two columns. */
   layout?: "stack" | "grid";
 }
 
-type Selection = Partial<CvssMetrics>;
+type Selection = Partial<Record<string, string>>;
+
+interface MetricDefinition {
+  key: string;
+  label: string;
+  description: string;
+  values: readonly CvssMetricValue[];
+}
+
+/** Everything the calculator needs to know about one CVSS version. */
+interface CvssSystem {
+  prefix: string;
+  metrics: readonly MetricDefinition[];
+  parse: (vector: string) => Selection | null;
+  format: (complete: Record<string, string>) => string;
+  score: (vector: string) => number;
+  placeholder: string;
+  invalid: string;
+}
+
+const v3Metrics: readonly MetricDefinition[] = CVSS_METRIC_ORDER.map((key) => CVSS_METRICS[key]);
+const v4Metrics: readonly MetricDefinition[] = CVSS4_METRIC_ORDER.map((key) => CVSS4_METRICS[key]);
+
+function v3System(version: "3.0" | "3.1"): CvssSystem {
+  return {
+    prefix: `CVSS:${version}`,
+    metrics: v3Metrics,
+    parse: (vector) => {
+      const parsed = parseVector(vector);
+      return parsed ? { ...parsed } : null;
+    },
+    // The selection holds only values taken from each metric's definition, so it is a valid set.
+    format: (complete) => formatVector(complete as unknown as CvssMetrics, version),
+    score: (vector) => {
+      const parsed = parseVector(vector);
+      return parsed ? baseScore(parsed) : 0;
+    },
+    placeholder: `CVSS:${version}/AV:N/AC:L/…`,
+    invalid: "Not a valid CVSS 3.0 or 3.1 vector.",
+  };
+}
+
+const SYSTEMS: Record<CvssCalculatorVersion, CvssSystem> = {
+  "3.0": v3System("3.0"),
+  "3.1": v3System("3.1"),
+  "4.0": {
+    prefix: "CVSS:4.0",
+    metrics: v4Metrics,
+    parse: (vector) => {
+      const parsed = parseVector4(vector);
+      return parsed ? { ...parsed } : null;
+    },
+    format: (complete) => formatVector4(complete as unknown as Cvss4Metrics),
+    score: (vector) => {
+      const parsed = parseVector4(vector);
+      return parsed ? baseScore4(parsed) : 0;
+    },
+    placeholder: "CVSS:4.0/AV:N/AC:L/AT:N/…",
+    invalid: "Not a valid CVSS 4.0 vector.",
+  },
+};
 
 const SEVERITY_DOT: Record<SeverityRating, string> = {
   critical: "bg-sev-critical",
@@ -41,25 +116,40 @@ const SEVERITY_LABEL: Record<SeverityRating, string> = {
   none: "None",
 };
 
-function complete(selection: Selection): CvssMetrics | null {
-  const { AV, AC, PR, UI, S, C, I, A } = selection;
-  return AV && AC && PR && UI && S && C && I && A ? { AV, AC, PR, UI, S, C, I, A } : null;
+function complete(system: CvssSystem, selection: Selection): Record<string, string> | null {
+  const result: Record<string, string> = {};
+  for (const metric of system.metrics) {
+    const value = selection[metric.key];
+    if (value === undefined) return null;
+    result[metric.key] = value;
+  }
+  return result;
 }
 
-function partialVector(selection: Selection): string {
-  return ["CVSS:3.1", ...CVSS_METRIC_ORDER.map((key) => `${key}:${selection[key] ?? "_"}`)].join("/");
+function partialVector(system: CvssSystem, selection: Selection): string {
+  return [system.prefix, ...system.metrics.map(({ key }) => `${key}:${selection[key] ?? "_"}`)].join("/");
 }
 
 /**
- * A compact CVSS v3.1 base score calculator. Each metric is a radio group
- * of segmented buttons with arrow-key navigation; the live vector, score and severity update as
+ * A compact CVSS base score calculator for v3.0, v3.1 or v4.0. Each metric is a radio group of
+ * segmented buttons with arrow-key navigation; the live vector, score and severity update as
  * metrics are chosen. A vector can also be pasted into the input at the bottom.
  *
  * @example
- * <CvssCalculator value={draft.cvss} onChange={(vector, score, severity) => save({ vector, severity })} />
+ * <CvssCalculator version="4.0" value={vector} onChange={(vector, score, severity) => save({ vector, severity })} />
  */
-export function CvssCalculator({ value, onChange, layout = "stack" }: CvssCalculatorProps) {
-  const [selection, setSelection] = useState<Selection>(() => parseVector(value ?? "") ?? {});
+export function CvssCalculator({
+  version = "3.1",
+  value,
+  score,
+  onChange,
+  layout = "stack",
+}: CvssCalculatorProps) {
+  const system = SYSTEMS[version];
+  const scoreOf = score ?? system.score;
+  const parseOwn = (vector: string | null): Selection | null =>
+    vector?.trim().startsWith(`${system.prefix}/`) ? system.parse(vector) : null;
+  const [selection, setSelection] = useState<Selection>(() => parseOwn(value) ?? {});
   const [syncedValue, setSyncedValue] = useState(value);
   const [pasted, setPasted] = useState("");
   const [pasteError, setPasteError] = useState(false);
@@ -70,24 +160,27 @@ export function CvssCalculator({ value, onChange, layout = "stack" }: CvssCalcul
   // changes" pattern), but not when it is just the echo of our own last change.
   if (value !== syncedValue) {
     setSyncedValue(value);
-    const parsed = parseVector(value ?? "");
-    const current = complete(selection);
-    if (parsed && (!current || formatVector(current) !== formatVector(parsed))) setSelection(parsed);
+    const parsed = parseOwn(value);
+    const parsedComplete = parsed ? complete(system, parsed) : null;
+    const current = complete(system, selection);
+    if (parsedComplete && (!current || system.format(current) !== system.format(parsedComplete)))
+      setSelection(parsedComplete);
     else if (!parsed && value === null) setSelection({});
   }
 
   const apply = (next: Selection) => {
     setSelection(next);
-    const metrics = complete(next);
+    const metrics = complete(system, next);
     if (!metrics) return;
-    const vector = formatVector(metrics);
-    const score = baseScore(metrics);
+    const vector = system.format(metrics);
+    const nextScore = scoreOf(vector);
     setSyncedValue(vector);
-    onChange(vector, score, severityFor(score));
+    onChange(vector, nextScore, severityFor(nextScore));
   };
 
+  // A v3 vector of the other minor version is accepted and rewritten with this calculator's prefix.
   const commitPaste = (text: string): boolean => {
-    const parsed = parseVector(text);
+    const parsed = system.parse(text);
     if (!parsed) return false;
     setPasted("");
     setPasteError(false);
@@ -95,20 +188,20 @@ export function CvssCalculator({ value, onChange, layout = "stack" }: CvssCalcul
     return true;
   };
 
-  const metrics = complete(selection);
-  const score = metrics ? baseScore(metrics) : null;
-  const severity = score === null ? null : severityFor(score);
-  const vector = metrics ? formatVector(metrics) : partialVector(selection);
-  const remaining = CVSS_METRIC_ORDER.filter((key) => selection[key] === undefined).length;
+  const metrics = complete(system, selection);
+  const vector = metrics ? system.format(metrics) : partialVector(system, selection);
+  const currentScore = metrics ? scoreOf(vector) : null;
+  const severity = currentScore === null ? null : severityFor(currentScore);
+  const remaining = system.metrics.filter(({ key }) => selection[key] === undefined).length;
 
   return (
     <div className="flex flex-col gap-3 text-[13px]">
       <div className="flex flex-col gap-1.5 rounded-md border border-line bg-surface p-2.5">
         <div className="flex items-baseline justify-between gap-2" aria-live="polite">
-          {score !== null && severity !== null ? (
+          {currentScore !== null && severity !== null ? (
             <>
               <span className="text-[20px] leading-none font-semibold text-ink tabular-nums">
-                {score.toFixed(1)}
+                {currentScore.toFixed(1)}
               </span>
               <span className="inline-flex items-center gap-1.5 text-ink">
                 <span className={cn("size-2 rounded-[2px]", SEVERITY_DOT[severity])} aria-hidden />
@@ -130,13 +223,13 @@ export function CvssCalculator({ value, onChange, layout = "stack" }: CvssCalcul
       </div>
 
       <div className={layout === "grid" ? "grid grid-cols-2 gap-x-4 gap-y-3" : "flex flex-col gap-3"}>
-        {CVSS_METRIC_ORDER.map((key) => (
+        {system.metrics.map((metric) => (
           <MetricGroup
-            key={key}
-            metric={key}
-            selected={selection[key]}
+            key={metric.key}
+            definition={metric}
+            selected={selection[metric.key]}
             onSelect={(next) => {
-              apply({ ...selection, [key]: next });
+              apply({ ...selection, [metric.key]: next });
             }}
           />
         ))}
@@ -149,7 +242,7 @@ export function CvssCalculator({ value, onChange, layout = "stack" }: CvssCalcul
         <Input
           id={pasteId}
           value={pasted}
-          placeholder="CVSS:3.1/AV:N/AC:L/…"
+          placeholder={system.placeholder}
           spellCheck={false}
           autoComplete="off"
           className="font-mono"
@@ -172,7 +265,7 @@ export function CvssCalculator({ value, onChange, layout = "stack" }: CvssCalcul
         />
         {pasteError ? (
           <p id={pasteErrorId} className="text-danger">
-            Not a valid CVSS 3.0 or 3.1 vector.
+            {system.invalid}
           </p>
         ) : null}
       </div>
@@ -180,14 +273,13 @@ export function CvssCalculator({ value, onChange, layout = "stack" }: CvssCalcul
   );
 }
 
-interface MetricGroupProps<K extends CvssMetricKey> {
-  metric: K;
-  selected: CvssMetrics[K] | undefined;
-  onSelect: (value: CvssMetrics[K]) => void;
+interface MetricGroupProps {
+  definition: MetricDefinition;
+  selected: string | undefined;
+  onSelect: (value: string) => void;
 }
 
-function MetricGroup<K extends CvssMetricKey>({ metric, selected, onSelect }: MetricGroupProps<K>) {
-  const definition = CVSS_METRICS[metric];
+function MetricGroup({ definition, selected, onSelect }: MetricGroupProps) {
   const labelId = useId();
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const options = definition.values;

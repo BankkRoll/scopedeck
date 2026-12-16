@@ -1,10 +1,11 @@
-import { formatVector, parseVector } from "./cvss";
+import { normaliseVector } from "./severity-method";
 
 const SECTION = /^## CVSS[ \t]*\n+`([^`\n]+)`[ \t]*\n?/m;
 
 /**
- * The CVSS vector recorded in a report body's `## CVSS` section, normalised to CVSS 3.1, or
- * null when the body has none or it does not parse.
+ * The CVSS vector recorded in a report body's `## CVSS` section in canonical form, keeping its
+ * version (4.0, 3.1, or 3.0 for HackerOne's CVSS 3.0), or null when the body has none or it does
+ * not parse.
  *
  * The Hacker API takes only a severity rating, so the vector travels in the report text. Finding
  * import writes the same section, which keeps both paths compatible.
@@ -14,8 +15,7 @@ const SECTION = /^## CVSS[ \t]*\n+`([^`\n]+)`[ \t]*\n?/m;
 export function extractCvssVector(markdown: string): string | null {
   const raw = SECTION.exec(markdown)?.[1];
   if (!raw) return null;
-  const metrics = parseVector(raw);
-  return metrics ? formatVector(metrics) : null;
+  return normaliseVector(raw);
 }
 
 /**

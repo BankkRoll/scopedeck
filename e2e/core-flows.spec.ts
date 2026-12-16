@@ -56,6 +56,7 @@ test("composes a report, reviews the exact payload and submits it", async ({ sig
   await page.getByLabel("Calculation method").click();
   await page.getByRole("option", { name: "Manual" }).click();
   await page.getByRole("radiogroup", { name: "Rating" }).getByRole("radio", { name: "High" }).click();
+  await expect(page.getByText(/^Expected reward/)).toHaveText(/\$2,500\s*–\s*\$5,000/);
 
   await page.getByRole("textbox", { name: "Title", exact: true }).fill("IDOR on invoice export");
   await page.getByRole("textbox", { name: "Description" }).fill("1. Request /invoices/2 as user 1");
@@ -171,6 +172,9 @@ test("scores CVSS into the report and drafts with the assistant after consent", 
   await pick(page, "Program", "Acme Corp");
 
   const severity = page.getByRole("region", { name: "Severity (optional)" });
+  await expect(page.getByLabel("Calculation method")).toHaveText("CVSS 4.0");
+  await page.getByLabel("Calculation method").click();
+  await page.getByRole("option", { name: "CVSS 3.1" }).click();
   const metrics = [
     ["Attack vector", "Network"],
     ["Attack complexity", "Low"],
@@ -206,6 +210,67 @@ test("scores CVSS into the report and drafts with the assistant after consent", 
   await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(
     "Stored XSS in profile bio runs script in the admin user list",
   );
+});
+
+test("offers only the program's severity methods and scores CVSS 4.0", async ({ signedIn: page }) => {
+  await page.getByRole("link", { name: "New report" }).click();
+  await pick(page, "Program", "Globex");
+  await expect(page.getByText("This program asks for signal 10 or higher; yours is 7.")).toBeVisible();
+  await expect(page.getByText("This program has required custom fields")).toBeVisible();
+
+  const severity = page.getByRole("region", { name: "Severity (optional)" });
+  const method = page.getByLabel("Calculation method");
+  await expect(method).toHaveText("CVSS 4.0");
+  await method.click();
+  await expect(page.getByRole("option")).toHaveText(["CVSS 4.0", "Manual"]);
+  await page.keyboard.press("Escape");
+  await expect(severity.getByText("Base metrics.", { exact: false })).toBeVisible();
+
+  const vector = "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N";
+  await severity.getByLabel("Paste a vector").fill(vector);
+  await expect(severity.getByText("9.3")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Description" })).toContainText(vector);
+  const review = page.getByRole("region", { name: "Submit your report" });
+  await expect(review).toContainText("Critical");
+  await expect(review).toContainText(`9.3 · ${vector}`);
+
+  await page.getByRole("textbox", { name: "Title", exact: true }).fill("Account takeover via reset token");
+  await page.getByRole("textbox", { name: "Impact" }).fill("Any account can be taken over.");
+  await page.getByRole("checkbox", { name: /Clickjacking/ }).check();
+  await review.getByRole("button", { name: "Submit report" }).click();
+  await expect(page.getByText("Asset is required by this program.")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await pick(page, "Asset", "api.acme.com");
+  await review.getByRole("button", { name: "Submit report" }).click();
+  const dialog = page.getByRole("dialog", { name: "Review and submit" });
+  await expect(dialog.locator("pre")).toContainText('"severity_rating": "critical"');
+  await expect(dialog.locator("pre")).toContainText(vector);
+});
+
+test("scores HackerOne's CVSS 3.0 with the asset's requirements", async ({ signedIn: page }) => {
+  await page.goto("/#/compose?program=acme");
+  const severity = page.getByRole("region", { name: "Severity (optional)" });
+  await page.getByLabel("Calculation method").click();
+  await page.getByRole("option", { name: "CVSS 3.0 HackerOne" }).click();
+  await expect(severity).toContainText("With no asset selected, this is the base score.");
+  const vector = "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H";
+  await severity.getByLabel("Paste a vector").fill(vector);
+  await expect(severity.getByText("7.5")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Description" })).toContainText(vector);
+
+  // api.acme.com sets availability to Low, which halves the availability impact.
+  await pick(page, "Asset", "api.acme.com");
+  await expect(severity).toContainText("availability Low");
+  await expect(severity.getByText("5.7")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Submit your report" })).toContainText(`5.7 · ${vector}`);
+
+  await page.getByLabel("Calculation method").click();
+  await page.getByRole("option", { name: "CVSS 3.1" }).click();
+  await expect(page.getByRole("textbox", { name: "Description" })).toContainText(
+    "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+  );
+  await expect(page.getByRole("region", { name: "Submit your report" })).toContainText("High");
 });
 
 test("opens a report with its activity timeline", async ({ signedIn: page }) => {

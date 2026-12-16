@@ -3,6 +3,7 @@ import {
   CVSS_METRICS,
   CVSS_METRIC_ORDER,
   baseScore,
+  hackerOneScore30,
   formatVector,
   parseVector,
   roundUp,
@@ -109,5 +110,40 @@ describe("CVSS_METRICS", () => {
       expect(definition.values.length).toBeGreaterThan(1);
       for (const option of definition.values) expect(option.label).not.toBe("");
     }
+  });
+});
+
+describe("hackerOneScore30", () => {
+  const parse = (vector: string) => {
+    const metrics = parseVector(vector);
+    if (!metrics) throw new Error(`bad vector ${vector}`);
+    return metrics;
+  };
+
+  it("equals the base score without an asset or with requirements left unset", () => {
+    const metrics = parse("CVSS:3.0/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:L/A:N");
+    expect(hackerOneScore30(metrics, null)).toBe(baseScore(metrics));
+    const unset = { confidentiality: "not_defined", integrity: null, availability: "medium" };
+    expect(hackerOneScore30(metrics, unset)).toBe(baseScore(metrics));
+  });
+
+  // HackerOne's worked example (docs.hackerone.com/en/articles/8658659-cvss-3-0). The docs show
+  // the unrounded 8.45424 as "8.45"; FIRST's CVSS 3.0 Roundup gives 8.5. Both are High.
+  it("applies the asset's requirements as CR, IR and AR", () => {
+    const metrics = parse("CVSS:3.0/AV:N/AC:L/PR:H/UI:N/S:C/C:H/I:H/A:H");
+    const asset = { confidentiality: "medium", integrity: "low", availability: "low" };
+    expect(hackerOneScore30(metrics, asset)).toBe(8.5);
+    expect(baseScore(metrics)).toBe(9.1);
+  });
+
+  it("drops a component whose requirement is HackerOne's None", () => {
+    const metrics = parse("CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N");
+    expect(hackerOneScore30(metrics, { confidentiality: "none", integrity: null, availability: null })).toBe(
+      0,
+    );
+    expect(baseScore(metrics)).toBe(7.5);
+    expect(hackerOneScore30(metrics, { confidentiality: "high", integrity: null, availability: null })).toBe(
+      9.3,
+    );
   });
 });

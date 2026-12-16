@@ -3,14 +3,18 @@
  *
  * Responsibilities:
  * - Validate a draft the way the website gates its submit button: title, description and impact
- *   are required; asset and weakness are optional; severity is an explicit with/without choice.
+ *   are required; asset and weakness are optional unless the program requires them; severity is
+ *   an explicit with/without choice.
+ * - Apply the program's submission requirements and the hacker's eligibility: identity
+ *   verification and exhausted trial reports block, a signal shortfall and required custom fields
+ *   are notices.
  * - Separate blocking problems from the website's "Attention required" prompts (no asset, an
  *   unrated severity, a severity above the asset's maximum), which the hacker may acknowledge and
  *   submit anyway.
  * - Build the Hacker API input and pick the submission path (direct POST or report intent).
  */
 import type { SeverityRating } from "@/ipc/common";
-import type { ScopeExclusion, StructuredScope, Weakness } from "@/ipc/programs";
+import type { Program, ScopeExclusion, StructuredScope, Weakness } from "@/ipc/programs";
 import type { NewReport } from "@/ipc/reports";
 import type { DraftContent } from "@/ipc/workspace";
 
@@ -50,6 +54,121 @@ export interface ComposerContext {
   scopes: readonly StructuredScope[];
   weaknesses: readonly Weakness[];
   exclusions: readonly ScopeExclusion[];
+  /** The program's own rules; omitted or unknown rules impose nothing. */
+  rules?: ProgramRules;
+}
+
+/** What a program demands beyond hackerone.com's defaults, from its detail sync. */
+export interface ProgramRules {
+  assetRequired: boolean;
+  weaknessRequired: boolean;
+  /** HackerOne refuses reports from this hacker until they verify their identity. */
+  identityVerificationNeeded: boolean;
+  /** The hacker has no trial reports left for the program. */
+  trialReportsExhausted: boolean;
+}
+
+/** Rules that impose nothing, for programs whose requirements are not known yet. */
+export const NO_PROGRAM_RULES: ProgramRules = {
+  assetRequired: false,
+  weaknessRequired: false,
+  identityVerificationNeeded: false,
+  trialReportsExhausted: false,
+};
+
+/**
+ * The rules a program's submission requirements and the hacker's eligibility impose. Unknown
+ * values impose nothing.
+ *
+ * @example programRules(detail.program).assetRequired
+ */
+export function programRules(program: Program | null | undefined): ProgramRules {
+  const requirements = program?.submissionRequirements;
+  const eligibility = program?.submissionEligibility;
+  return {
+    assetRequired: requirements?.assetRequired === true,
+    weaknessRequired: requirements?.weaknessRequired === true,
+    identityVerificationNeeded: eligibility?.identityVerificationNeeded === true,
+    trialReportsExhausted:
+      eligibility?.remainingTrialReports === 0 || Boolean(eligibility?.trialReportsExhaustedReason),
+  };
+}
+
+/** A non-field notice about reporting to a program, shown on the program step. */
+export interface ProgramNotice {
+  id: "identity" | "trial" | "signal" | "custom-fields";
+  tone: "info" | "warning" | "danger";
+  title: string;
+  body?: string;
+}
+
+/**
+ * Notices about the hacker's standing with a program and fields the API cannot send, in the order
+ * hackerone.com shows them above its form.
+ *
+ * @param program - The program from its detail sync.
+ * @param signal - The hacker's signal from the cached profile, or `null` when unknown.
+ * @example programNotices(detail.program, profile?.signal ?? null)
+ */
+export function programNotices(program: Program | null | undefined, signal: number | null): ProgramNotice[] {
+  if (!program) return [];
+  const notices: ProgramNotice[] = [];
+  const eligibility = program.submissionEligibility;
+  if (eligibility?.identityVerificationNeeded === true) {
+    notices.push({
+      id: "identity",
+      tone: "danger",
+      title: "HackerOne needs to verify your identity before you can report to this program",
+      body: "Complete identity verification on hackerone.com, then sync the program again.",
+    });
+  }
+  const remaining = eligibility?.remainingTrialReports ?? null;
+  const reason = eligibility?.trialReportsExhaustedReason ?? null;
+  if (remaining === 0 || reason) {
+    notices.push({
+      id: "trial",
+      tone: "danger",
+      title: "You have no trial reports left for this program",
+      ...(reason ? { body: humanizeReason(reason) } : {}),
+    });
+  } else if (remaining !== null) {
+    notices.push({
+      id: "trial",
+      tone: "info",
+      title: `You have ${remaining} trial ${remaining === 1 ? "report" : "reports"} left for this program`,
+    });
+  }
+  const required = program.submissionRequirements?.signalRequirement ?? null;
+  if (
+    required !== null &&
+    signal !== null &&
+    signal < required &&
+    eligibility?.subjectToSignalRequirement !== false
+  ) {
+    notices.push({
+      id: "signal",
+      tone: "warning",
+      title: `This program asks for signal ${formatSignal(required)} or higher; yours is ${formatSignal(signal)}.`,
+    });
+  }
+  if (program.hasRequiredCustomFields === true) {
+    notices.push({
+      id: "custom-fields",
+      tone: "warning",
+      title: "This program has required custom fields",
+      body: "The Hacker API cannot send them, so a report submitted from here may be rejected. If it is, finish the report on hackerone.com.",
+    });
+  }
+  return notices;
+}
+
+function formatSignal(value: number): string {
+  return Number.isInteger(value) ? String(value) : value.toFixed(2);
+}
+
+function humanizeReason(reason: string): string {
+  const text = reason.replace(/[_-]+/g, " ").trim();
+  return text ? `${text.charAt(0).toUpperCase()}${text.slice(1)}.` : "";
 }
 
 /**
@@ -96,14 +215,21 @@ export function validateDraft(
   const attention = (field: ComposerField, message: string) =>
     problems.push({ field, message, blocking: false });
 
+  const rules = context.rules ?? NO_PROGRAM_RULES;
   if (!draft.programHandle) block("programHandle", "Choose the program to report to.");
+  else if (rules.identityVerificationNeeded)
+    block("programHandle", "HackerOne needs to verify your identity before you can report to this program.");
+  else if (rules.trialReportsExhausted)
+    block("programHandle", "You have no trial reports left for this program.");
 
   const selected =
     draft.structuredScopeId === null
       ? undefined
       : context.scopes.find((scope) => scope.id === draft.structuredScopeId);
   if (draft.structuredScopeId === null) {
-    if (context.scopes.length > 0)
+    if (context.scopes.length > 0 && rules.assetRequired)
+      block("structuredScopeId", "Asset is required by this program.");
+    else if (context.scopes.length > 0)
       attention("structuredScopeId", "You have not selected the asset for this report.");
   } else if (!selected) {
     block("structuredScopeId", "The selected asset is no longer in this program's scope.");
@@ -111,7 +237,12 @@ export function validateDraft(
     block("structuredScopeId", "This asset is not eligible for submission.");
   }
 
-  if (draft.weaknessId !== null && !context.weaknesses.some((weakness) => weakness.id === draft.weaknessId)) {
+  if (draft.weaknessId === null && rules.weaknessRequired && context.weaknesses.length > 0) {
+    block("weaknessId", "Weakness is required by this program.");
+  } else if (
+    draft.weaknessId !== null &&
+    !context.weaknesses.some((weakness) => weakness.id === draft.weaknessId)
+  ) {
     block(
       "weaknessId",
       "This program is no longer accepting reports for the selected weakness. Choose a different weakness.",

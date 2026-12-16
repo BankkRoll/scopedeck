@@ -199,14 +199,16 @@ export function parseVector(vector: string): CvssMetrics | null {
 }
 
 /**
- * Formats base metrics as a CVSS v3.1 vector string.
+ * Formats base metrics as a CVSS v3.x vector string. The base metrics and their abbreviations
+ * are the same in 3.0 and 3.1, so only the prefix differs.
  *
+ * @param version - The prefix to write, 3.1 unless HackerOne's CVSS 3.0 method is in use.
  * @example
  * formatVector({ AV: "N", AC: "L", PR: "N", UI: "N", S: "U", C: "H", I: "H", A: "H" });
  * // "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
  */
-export function formatVector(metrics: CvssMetrics): string {
-  return ["CVSS:3.1", ...CVSS_METRIC_ORDER.map((key) => `${key}:${metrics[key]}`)].join("/");
+export function formatVector(metrics: CvssMetrics, version: "3.0" | "3.1" = "3.1"): string {
+  return [`CVSS:${version}`, ...CVSS_METRIC_ORDER.map((key) => `${key}:${metrics[key]}`)].join("/");
 }
 
 /**
@@ -256,4 +258,61 @@ export function severityFor(score: number): SeverityRating {
   if (score < 7) return "medium";
   if (score < 9) return "high";
   return "critical";
+}
+
+/**
+ * An asset's confidentiality, integrity and availability requirements as HackerOne stores them on
+ * a structured scope: `none`, `low`, `medium`, `high`, `not_defined` or `null`.
+ */
+export interface AssetRequirements {
+  confidentiality: string | null;
+  integrity: string | null;
+  availability: string | null;
+}
+
+// HackerOne's requirement multipliers. `none` (0.0) is HackerOne's own addition to the CVSS 3.0
+// CR/IR/AR scale; unset values count as Medium, which leaves the score unchanged.
+const REQUIREMENT_WEIGHT: Record<string, number> = { none: 0, low: 0.5, medium: 1, high: 1.5 };
+
+function requirementWeight(value: string | null): number {
+  return REQUIREMENT_WEIGHT[value?.trim().toLowerCase() ?? ""] ?? 1;
+}
+
+/**
+ * Computes HackerOne's "CVSS 3.0" score: the CVSS 3.0 environmental score with the modified base
+ * metrics equal to the base metrics, no temporal adjustment, and the asset's CIA requirements as
+ * CR, IR and AR (see https://docs.hackerone.com/en/articles/8658659-cvss-3-0). Without an asset,
+ * or with no requirements set, this equals the base score.
+ *
+ * NOTE: HackerOne's worked example rounds 8.45424 to "8.45". FIRST's Roundup, used here, gives 8.5;
+ * the two can only disagree on the severity rating when a score sits within 0.1 of a band edge.
+ *
+ * @example
+ * hackerOneScore30(parseVector("CVSS:3.0/AV:N/AC:L/PR:H/UI:N/S:C/C:H/I:H/A:H")!, {
+ *   confidentiality: "medium", integrity: "low", availability: "low",
+ * }); // 8.5
+ */
+export function hackerOneScore30(metrics: CvssMetrics, requirements: AssetRequirements | null): number {
+  const scopeChanged = metrics.S === "C";
+  const weighted = (impact: CvssMetrics["C"], requirement: string | null | undefined) =>
+    CIA_WEIGHT[impact] * requirementWeight(requirement ?? null);
+  const miss = Math.min(
+    1 -
+      (1 - weighted(metrics.C, requirements?.confidentiality)) *
+        (1 - weighted(metrics.I, requirements?.integrity)) *
+        (1 - weighted(metrics.A, requirements?.availability)),
+    0.915,
+  );
+  const impact = scopeChanged ? 7.52 * (miss - 0.029) - 3.25 * Math.pow(miss - 0.02, 15) : 6.42 * miss;
+  const exploitability =
+    8.22 *
+    AV_WEIGHT[metrics.AV] *
+    AC_WEIGHT[metrics.AC] *
+    privilegesWeight(metrics.PR, metrics.S) *
+    UI_WEIGHT[metrics.UI];
+
+  if (impact <= 0) return 0;
+  return scopeChanged
+    ? roundUp(Math.min(1.08 * (impact + exploitability), 10))
+    : roundUp(Math.min(impact + exploitability, 10));
 }
