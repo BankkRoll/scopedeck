@@ -15,13 +15,17 @@ earnings, and search Hacktivity, all from one window.
 - **Programs.** Full-text search across every program and asset you can access, pinned
   programs, and a "new" badge on scope that changed since your last sync. Export scope for your
   tools: hosts, wildcards, URLs, CIDR ranges, a Burp Suite scope file or a Nuclei target list.
-  Each program page opens on its policy and has tabs for scope (with added dates and CIA
+  Each program page opens on its policy, with its history and a diff of every change, and has tabs
+  for rewards per asset and severity, program updates, scope (with added dates and CIA
   requirements), exclusions, weaknesses, your reports there, its disclosed Hacktivity, and private,
-  local-only notes.
+  local-only notes. It also shows what a report to that program must include, whether you are
+  eligible to submit, test credentials, and whether HackerOne Gateway is required.
 - **Composer.** The same steps, labels and required fields as the report form on hackerone.com:
   asset, template, weakness, severity, then title, description and impact, with the website's
   "attention required" prompts. A step rail shows what is left, a draft quality score gives
-  concrete hints, and an inline CVSS 3.1 calculator sets the severity and records the vector.
+  concrete hints, and an inline calculator for the CVSS versions the program allows (4.0, 3.1 or
+  HackerOne's CVSS 3.0) sets the severity and records the vector, with the expected reward for the
+  asset at that severity.
   Write in Markdown with a preview tab, tick off the program's exclusions, and review the exact
   JSON payload before submitting. Drafts autosave locally.
 - **Report assistant (optional, off by default).** Draft a report from rough notes, get title
@@ -71,9 +75,13 @@ is implemented and what is linked out.
 | ---------------------------------------------------- | -------------------------------------- |
 | ![Reports board](docs/screenshots/reports-board.png) | ![Report](docs/screenshots/report.png) |
 
-| Program                                  | Reports                                  |
-| ---------------------------------------- | ---------------------------------------- |
-| ![Program](docs/screenshots/program.png) | ![Reports](docs/screenshots/reports.png) |
+| Program                                  | Rewards                                          |
+| ---------------------------------------- | ------------------------------------------------ |
+| ![Program](docs/screenshots/program.png) | ![Rewards](docs/screenshots/program-rewards.png) |
+
+| Reports                                  |
+| ---------------------------------------- |
+| ![Reports](docs/screenshots/reports.png) |
 
 | Hacktivity                                     | Earnings                                   |
 | ---------------------------------------------- | ------------------------------------------ |

@@ -103,6 +103,10 @@ await page.getByRole("tab", { name: /Scope/ }).click();
 await page.getByText("api.acme.com").waitFor();
 await settle(page);
 await page.screenshot({ path: `${out}/program.png` });
+await page.getByRole("tab", { name: "Rewards" }).click();
+await page.getByText("api.acme.com").first().waitFor();
+await settle(page);
+await page.screenshot({ path: `${out}/program-rewards.png` });
 
 await page.evaluate(() => {
   const backend = window.__mockBackend;
@@ -146,25 +150,17 @@ await page
   );
 
 const severity = page.getByRole("region", { name: "Severity (optional)" });
-for (const [metric, choice] of [
-  ["Attack vector", "Network"],
-  ["Attack complexity", "Low"],
-  ["Privileges required", "Low"],
-  ["User interaction", "None"],
-  ["Scope", "Unchanged"],
-  ["Confidentiality", "High"],
-  ["Integrity", "None"],
-  ["Availability", "None"],
-] as const) {
-  await severity
-    .getByRole("radiogroup", { name: metric })
-    .getByRole("radio", { name: choice, exact: true })
-    .click();
-}
-await severity.scrollIntoViewIfNeeded();
+await severity
+  .getByLabel("Paste a vector")
+  .fill("CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N");
+await severity.evaluate((section) => {
+  section.scrollIntoView({ block: "start" });
+});
 await settle(page);
 await page.screenshot({ path: `${out}/composer-cvss.png` });
-await page.getByRole("heading", { name: "Submit vulnerability report" }).scrollIntoViewIfNeeded();
+await page.getByRole("region", { name: "Proof of concept" }).evaluate((section) => {
+  section.scrollIntoView({ block: "start" });
+});
 await settle(page);
 await page.screenshot({ path: `${out}/composer.png` });
 
