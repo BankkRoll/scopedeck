@@ -38,6 +38,14 @@ async function go(page: Page, hash: string) {
   }, hash);
 }
 
+/**
+ * Asks the current view to sync. The Wrapped banner reads reports and earnings at sign-in, before
+ * the demo data is seeded, so those views would otherwise keep the first, still-fresh result.
+ */
+async function syncView(page: Page) {
+  await page.keyboard.press("r");
+}
+
 async function settle(page: Page) {
   await page.waitForLoadState("networkidle");
   await page.mouse.move(0, 0);
@@ -101,16 +109,16 @@ await page.evaluate(() => {
   if (backend) backend.ai = { ...backend.ai, enabled: true, hasKey: true };
 });
 await go(page, "#/compose?program=acme");
-await page.getByRole("heading", { name: "New report" }).waitFor();
-await page.getByLabel("Asset", { exact: true }).click();
+await page.getByRole("heading", { name: "Submit vulnerability report" }).waitFor();
+await page.getByRole("combobox", { name: "Asset", exact: true }).click();
 await page.getByRole("option", { name: "api.acme.com" }).click();
-await page.getByLabel("Weakness", { exact: true }).click();
+await page.getByRole("combobox", { name: "Weakness", exact: true }).click();
 await page.getByRole("option", { name: /Insecure Direct Object Reference/ }).click();
 await page
-  .getByPlaceholder("Report title")
+  .getByRole("textbox", { name: "Title", exact: true })
   .fill("IDOR on /invoices/{id} lets any customer download every other tenant's invoices");
 await page
-  .getByRole("textbox", { name: "Vulnerability information" })
+  .getByRole("textbox", { name: "Description" })
   .fill(
     [
       "## Summary",
@@ -131,16 +139,13 @@ await page
       "3. The response is tenant B's invoice as a PDF.",
     ].join("\n"),
   );
-await page.getByRole("tab", { name: "Impact" }).click();
 await page
   .getByRole("textbox", { name: "Impact" })
   .fill(
     "Any customer can enumerate invoice ids and download every other tenant's invoices, which include billing addresses, line items and the last four digits of payment cards.",
   );
-await page.getByRole("tab", { name: "Vulnerability information" }).click();
 
-await page.getByRole("button", { name: "CVSS calculator" }).click();
-const cvss = page.getByRole("dialog", { name: "CVSS 3.1 calculator" });
+const severity = page.getByRole("region", { name: "Severity (optional)" });
 for (const [metric, choice] of [
   ["Attack vector", "Network"],
   ["Attack complexity", "Low"],
@@ -151,15 +156,15 @@ for (const [metric, choice] of [
   ["Integrity", "None"],
   ["Availability", "None"],
 ] as const) {
-  await cvss
+  await severity
     .getByRole("radiogroup", { name: metric })
     .getByRole("radio", { name: choice, exact: true })
     .click();
 }
+await severity.scrollIntoViewIfNeeded();
 await settle(page);
 await page.screenshot({ path: `${out}/composer-cvss.png` });
-await page.keyboard.press("Escape");
-await page.getByRole("region", { name: "Target" }).scrollIntoViewIfNeeded();
+await page.getByRole("heading", { name: "Submit vulnerability report" }).scrollIntoViewIfNeeded();
 await settle(page);
 await page.screenshot({ path: `${out}/composer.png` });
 
@@ -179,6 +184,7 @@ await settle(page);
 await page.screenshot({ path: `${out}/report.png` });
 
 await go(page, "#/reports");
+await syncView(page);
 await page.getByText("Stored XSS in invoice notes renders for admins").waitFor();
 await settle(page);
 await page.screenshot({ path: `${out}/reports.png` });
@@ -198,6 +204,7 @@ await settle(page);
 await page.screenshot({ path: `${out}/hacktivity.png` });
 
 await go(page, "#/earnings");
+await syncView(page);
 await page.getByRole("figure", { name: /Last 12 months/ }).waitFor();
 await settle(page);
 await page.screenshot({ path: `${out}/earnings.png` });
@@ -258,4 +265,14 @@ await page.evaluate(() => {
 });
 await settle(page);
 await page.screenshot({ path: `${out}/earnings-light.png` });
+
+await go(page, "#/wrapped");
+const wrapped = page.getByRole("region", { name: /^Scopedeck Wrapped/ });
+await wrapped.getByRole("button", { name: "Play muted" }).click();
+await wrapped.getByRole("tab", { name: "Months", exact: true }).click();
+await page.mouse.move(0, 0);
+// Lets the morph, colour wipe and word reveal finish before the frame is taken.
+await page.waitForTimeout(3500);
+await page.screenshot({ path: `${out}/wrapped.png` });
+await page.keyboard.press("Escape");
 await browser.close();
