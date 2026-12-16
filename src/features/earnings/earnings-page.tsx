@@ -45,7 +45,6 @@ import { columnHelper } from "@/lib/table";
 import { ProgramLabel } from "@/features/programs/program-label";
 import { useProgramLookup } from "@/features/programs/use-programs";
 import { useViewAction } from "@/features/shell/view-actions";
-import { FilmLink } from "@/features/wrapped/film-link";
 import { queryKeys } from "@/query/keys";
 import { useCachedResource } from "@/query/use-cached-resource";
 import { BarChart } from "./bar-chart";
@@ -337,7 +336,6 @@ export function EarningsPage() {
         meta="Amounts in USD"
         actions={
           <>
-            <FilmLink scene="bounties" />
             <SyncStatus
               syncedAt={snapshot.syncedAt}
               syncing={snapshot.syncing}

@@ -45,7 +45,6 @@ import { sortStateSchema, viewModeSchema, type SortState, type ViewMode } from "
 import { ProgramLabel } from "@/features/programs/program-label";
 import { useProgramLookup } from "@/features/programs/use-programs";
 import { useViewAction } from "@/features/shell/view-actions";
-import { FilmLink } from "@/features/wrapped/film-link";
 import { useReports } from "./use-reports";
 
 const SORT_OPTIONS = [
@@ -361,10 +360,7 @@ export function ReportsPage() {
         title="Reports"
         meta={reports.data ? `${rows.length.toLocaleString()} of ${all.length.toLocaleString()}` : undefined}
         actions={
-          <>
-            <FilmLink scene="reports" />
-            <SyncStatus syncedAt={reports.syncedAt} syncing={reports.syncing} onRefresh={reports.refresh} />
-          </>
+          <SyncStatus syncedAt={reports.syncedAt} syncing={reports.syncing} onRefresh={reports.refresh} />
         }
       />
       <ViewToolbar

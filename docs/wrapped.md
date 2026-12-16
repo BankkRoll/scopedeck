@@ -1,8 +1,8 @@
 # Wrapped
 
 Wrapped turns one year of your HackerOne activity into a one-minute film. It opens from the
-sidebar, <kbd>G</kbd> <kbd>W</kbd>, the command palette, the "See it as a film" links on the
-earnings and reports pages, and a banner shown from 1 December to 31 January.
+sidebar, <kbd>G</kbd> <kbd>W</kbd>, the command palette, and a banner shown from 1 December to
+31 January.
 
 ## Where the numbers come from
 
